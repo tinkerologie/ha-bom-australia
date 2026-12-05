@@ -1,8 +1,10 @@
 # Bureau of Meteorology (Australia) for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-41BDF5?style=for-the-badge)
 ![Quality scale](https://img.shields.io/badge/quality%20scale-gold-FFD700?style=for-the-badge)
+<!-- ha-marketplace:exclude-end -->
 
 Weather observations, forecasts and warnings for Australian locations from the
 [Bureau of Meteorology](https://www.bom.gov.au/) (BoM).
@@ -48,6 +50,7 @@ The integration identifies itself honestly to BoM and polls conservatively
 (see [Data updates](#data-updates)). It does not use the bom.gov.au website
 API, which blocks automated clients.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (Home Assistant 2026.11 and later) or HACS
@@ -76,6 +79,7 @@ zip you downloaded is the one the release workflow built:
 gh attestation verify bom_australia.zip -R tinkerologie/ha-bom-australia
 sha256sum -c SHA256SUMS
 ```
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -278,6 +282,7 @@ logger:
 Diagnostics can be downloaded from the integration's device page. Coordinates
 are redacted.
 
+<!-- ha-marketplace:exclude-start -->
 ## Removal
 
 1. Go to **Settings > Devices & services > Bureau of Meteorology (Australia)**.
@@ -292,3 +297,4 @@ whose open issues and pull requests shaped this rewrite.
 
 Data © Commonwealth of Australia, Bureau of Meteorology. This project is not
 affiliated with or endorsed by the Bureau of Meteorology.
+<!-- ha-marketplace:exclude-end -->
