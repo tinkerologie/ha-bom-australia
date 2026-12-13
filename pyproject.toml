@@ -19,13 +19,13 @@ test = [
     # homeassistant (and pytest, syrupy, freezegun), so this pin chooses the Home
     # Assistant version the tests run on. 0.1.x are unrelated releases from 2020.
     # The minimum supported Home Assistant version is in hacs.json.
-    "pytest-homeassistant==2026.11.3",
+    "pytest-homeassistant==2026.12.2",
 ]
 dev = [
     { include-group = "test" },
     "mypy==2.4.1",
     "pre-commit==4.7.0",
-    "ruff==0.17.5",
+    "ruff==0.17.6",
 ]
 
 [tool.uv]
@@ -106,8 +106,5 @@ show_missing = true
 
 [tool.mypy]
 python_version = "3.14"
-check_untyped_defs = true
-warn_return_any = true
-warn_unused_ignores = true
-no_implicit_optional = true
+strict = true
 ignore_missing_imports = true

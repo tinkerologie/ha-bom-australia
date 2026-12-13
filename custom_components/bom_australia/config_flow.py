@@ -121,15 +121,18 @@ class BomConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
             else:
                 nearest = BomClient.nearest(home, locations, limit=LOCATION_CHOICES)
-                self._towns = {town.aac: town for town, _ in nearest}
-                self._town_options = [
-                    SelectOptionDict(
-                        value=town.aac,
-                        label=f"{town.name}, {town.state} ({distance:g} km)",
-                    )
-                    for town, distance in nearest
-                ]
-                return await self.async_step_town()
+                if not nearest:
+                    errors["base"] = "cannot_connect"
+                else:
+                    self._towns = {town.aac: town for town, _ in nearest}
+                    self._town_options = [
+                        SelectOptionDict(
+                            value=town.aac,
+                            label=f"{town.name}, {town.state} ({distance:g} km)",
+                        )
+                        for town, distance in nearest
+                    ]
+                    return await self.async_step_town()
 
         default = {
             CONF_LATITUDE: self.hass.config.latitude,

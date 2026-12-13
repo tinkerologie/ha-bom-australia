@@ -42,8 +42,12 @@ async def async_get_config_entry_diagnostics(
             name: diagnostics_data(coordinator)
             for name, coordinator in coordinators.items()
         },
-        "observation": asdict(runtime.observation.data),
-        "daily_forecast": asdict(runtime.daily.data),
+        "observation": asdict(runtime.observation.data)
+        if runtime.observation.data is not None
+        else None,
+        "daily_forecast": asdict(runtime.daily.data)
+        if runtime.daily.data is not None
+        else None,
         "hourly_forecast": {
             "issued_at": hourly.issued_at,
             "hours": [asdict(hour) for hour in hourly.hours[:6]],

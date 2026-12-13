@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from bom_weather_api import BomClient
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_OPEN_METEO, DOMAIN
@@ -20,6 +22,7 @@ from .coordinator import (
     HourlySourceCoordinator,
     OpenMeteoCoordinator,
     location_from_entry,
+    station_unavailable_issue_id,
 )
 from .frontend import async_register_frontend, async_unregister_frontend
 
@@ -46,15 +49,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: BomConfigEntry) -> bool:
     )
 
     # Observations and the daily forecast come from the official FTP products
-    # and are required. Hourly forecasts and warnings come from the BoM app
-    # API, so a failure there only makes those entities unavailable.
-    await runtime.observation.async_config_entry_first_refresh()
-    await runtime.daily.async_config_entry_first_refresh()
-    await runtime.hourly.async_refresh()
-    await runtime.warnings.async_refresh()
-    # The optional Open-Meteo forecast only extends and backs up BoM data.
+    # and are required. Fetch both concurrently so startup does not serialise
+    # two FTP round-trips. Hourly forecasts, warnings and the optional
+    # Open-Meteo source are non-blocking, so a failure there only leaves those
+    # entities or fallback forecasts unavailable.
+    await asyncio.gather(
+        runtime.observation.async_config_entry_first_refresh(),
+        runtime.daily.async_config_entry_first_refresh(),
+    )
+    optional_refreshes = [
+        runtime.hourly.async_refresh(),
+        runtime.warnings.async_refresh(),
+    ]
     if runtime.open_meteo is not None:
-        await runtime.open_meteo.async_refresh()
+        optional_refreshes.append(runtime.open_meteo.async_refresh())
+    await asyncio.gather(*optional_refreshes)
+    if runtime.open_meteo is not None:
         runtime.hourly_source = HourlySourceCoordinator(
             hass, entry, runtime.hourly, runtime.open_meteo
         )
@@ -70,7 +80,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: BomConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: BomConfigEntry) -> None:
-    """Remove the dashboard card resource with the last config entry."""
+    """Clean up repair issues and remove the card resource with the last entry."""
+    ir.async_delete_issue(hass, DOMAIN, station_unavailable_issue_id(entry.entry_id))
     if not [
         other
         for other in hass.config_entries.async_entries(DOMAIN)

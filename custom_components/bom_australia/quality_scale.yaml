@@ -87,4 +87,4 @@ rules:
     comment: >-
       Home Assistant's shared aiohttp session is injected for HTTP. FTP products
       use aioftp, which is not HTTP and has no session to inject.
-  strict-typing: todo
+  strict-typing: done

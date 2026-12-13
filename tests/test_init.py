@@ -96,6 +96,24 @@ async def test_station_unavailable_issue(
     assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
+async def test_removing_entry_deletes_station_unavailable_issue(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    await setup_integration(hass, mock_config_entry)
+    issue_id = f"station_unavailable_{mock_config_entry.entry_id}"
+    mock_client.get_observation.side_effect = BomNotFoundError("gone", status=404)
+    async_fire_time_changed(hass, timedelta(minutes=11) + dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
+
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+
 async def test_rate_limit_retry_after(
     hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
 ) -> None:

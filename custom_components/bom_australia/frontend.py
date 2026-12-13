@@ -114,7 +114,7 @@ async def _async_register_resource(hass: HomeAssistant, versioned_url: str) -> N
     existing = [
         item
         for item in resources.async_items()
-        if item["url"].partition("?")[0] == CARD_URL
+        if isinstance(url := item.get("url"), str) and url.partition("?")[0] == CARD_URL
     ]
     if not existing:
         await resources.async_create_item({"url": versioned_url, "res_type": "module"})
@@ -146,7 +146,10 @@ async def async_unregister_frontend(hass: HomeAssistant) -> None:
         try:
             await resources.async_get_info()
             for item in list(resources.async_items()):
-                if item["url"].partition("?")[0] == CARD_URL:
+                if (
+                    isinstance(url := item.get("url"), str)
+                    and url.partition("?")[0] == CARD_URL
+                ):
                     await resources.async_delete_item(item["id"])
         except HomeAssistantError:
             _LOGGER.exception("Unable to remove the dashboard card resource")
