@@ -26,6 +26,7 @@ from homeassistant.const import (
     DEGREE,
     PERCENTAGE,
     UV_INDEX,
+    EntityCategory,
     Platform,
     UnitOfLength,
     UnitOfPrecipitationDepth,
@@ -35,7 +36,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.entity import EntityCategory
 
 from .const import (
     CONF_FORECAST_DAYS,

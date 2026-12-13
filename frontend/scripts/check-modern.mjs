@@ -21,6 +21,7 @@ export const RULES = [
   ["named-colour", /:\s*(?:white|black|red|green|blue|orange|yellow|grey|gray)\s*[;!]/, "Named colour: use HA tokens"],
   ["paper-var", /--paper-/, "--paper-* variables were removed from HA"],
   ["legacy-elements", /<\/?(?:paper|mwc|iron)-[a-z-]+/, "paper-*/mwc-*/iron-* elements are deprecated: use ha-* components"],
+  ["removed-ha-list", /<\/?(?:ha-list|ha-list-item|ha-check-list-item|ha-radio-list-item|ha-md-list|ha-md-list-item)(?=[\s>])/, "ha-list / ha-list-item / ha-md-list were removed in HA 2026.11-2026.12: use ha-list-base / ha-list-item-base / ha-list-item-button"],
   ["ha-chip", /<ha-chip(?=[\s>])/, "ha-chip was removed: use ha-assist-chip / ha-filter-chip"],
   ["emoji", /\p{Extended_Pictographic}/u, "Emoji: use ha-icon with an mdi: icon"],
   ["unsafe-html", /\b(?:unsafeHTML|unsafeSVG|innerHTML|outerHTML|insertAdjacentHTML)\b/, "Raw HTML injection: render with Lit templates"],

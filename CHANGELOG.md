@@ -6,6 +6,34 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-13
+
+Ready for Home Assistant 2026.12, with Platinum strict typing, faster startup
+and additional hardening. Home Assistant 2026.9 and later are still supported.
+
+### Changed
+
+- Ready for Home Assistant 2026.12: updated the test suite and Hassfest pin to
+  Home Assistant 2026.12.2 (including `WeatherEntity` capability attributes in
+  the entity registry) and added a frontend lint guard for list components
+  removed in 2026.11–2026.12.
+- Enabled `mypy --strict` across the integration, moved `EntityCategory` to
+  `homeassistant.const`, and marked `strict-typing` complete on the quality
+  scale (`platinum`).
+- Parallelised initial coordinator refreshes during setup (required FTP feeds
+  together, then optional feeds together) to reduce startup latency.
+- Bounded concurrent warning detail requests and optimised Open-Meteo daily
+  condition resolution and current-hour lookup.
+
+### Fixed
+
+- Explicitly declared `native_visibility_unit` (`km`) on the weather entity so
+  visibility converts accurately on imperial Home Assistant systems.
+- Cleaned up any pending `station_unavailable` repair issue when a config entry
+  is removed.
+- Hardened config flow, diagnostics, frontend resource registration and card
+  entity-registry indexing against empty or malformed inputs.
+
 ## [2026.11.0] - 2026-11-05
 
 Ready for Home Assistant 2026.11, with an optional Open-Meteo forecast and

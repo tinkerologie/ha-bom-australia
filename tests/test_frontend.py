@@ -235,3 +235,16 @@ async def test_reregister_keeps_static_path(
     await frontend.async_register_frontend(hass)
     hass.http.async_register_static_paths.assert_awaited_once()
     assert resources.async_create_item.await_count == 2
+
+
+async def test_ignores_malformed_resource_without_url(
+    hass: HomeAssistant, web: SimpleNamespace
+) -> None:
+    """A malformed storage entry without a URL string does not break registration."""
+    resources = _resources([{"id": "bad"}, {"id": "null", "url": None}])
+    _use(hass, resources)
+    await frontend.async_register_frontend(hass)
+    resources.async_create_item.assert_awaited_once()
+
+    await frontend.async_unregister_frontend(hass)
+    resources.async_delete_item.assert_awaited_once_with("new")

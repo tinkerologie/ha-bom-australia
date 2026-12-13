@@ -20,6 +20,7 @@ from homeassistant.components.weather import (
     WeatherEntityFeature,
 )
 from homeassistant.const import (
+    UnitOfLength,
     UnitOfPrecipitationDepth,
     UnitOfPressure,
     UnitOfSpeed,
@@ -141,6 +142,7 @@ class BomWeather(
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_native_precipitation_unit = UnitOfPrecipitationDepth.MILLIMETERS
     _attr_native_pressure_unit = UnitOfPressure.HPA
+    _attr_native_visibility_unit = UnitOfLength.KILOMETERS
     _attr_native_wind_speed_unit = UnitOfSpeed.KILOMETERS_PER_HOUR
     _attr_supported_features = (
         WeatherEntityFeature.FORECAST_DAILY | WeatherEntityFeature.FORECAST_HOURLY
@@ -209,9 +211,12 @@ class BomWeather(
     def _current_hour(self, now: datetime) -> HourlyForecastPoint | None:
         if not self._hourly.last_update_success or not self._hourly.data:
             return None
-        past = [hour for hour in self._hourly.data.hours if hour.time <= now]
-        if past and now - past[-1].time <= CURRENT_HOUR_TOLERANCE:
-            return past[-1]
+        latest: HourlyForecastPoint | None = None
+        for hour in self._hourly.data.hours:
+            if hour.time <= now and (latest is None or hour.time > latest.time):
+                latest = hour
+        if latest is not None and now - latest.time <= CURRENT_HOUR_TOLERANCE:
+            return latest
         return None
 
     @property

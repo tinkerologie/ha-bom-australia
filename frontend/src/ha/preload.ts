@@ -1,9 +1,10 @@
 /**
  * Native Home Assistant elements the cards render.
  *
- * Verified on Home Assistant 2026.11.0: every tag here is defined on a dashboard
- * before any custom card loads (`ha-md-list-item` was removed in 2026.11 and is not
- * used). `loadCardHelpers()` is still awaited once, as the custom card docs
+ * Verified on Home Assistant 2026.12.2: every tag here is defined on a dashboard
+ * before any custom card loads (`ha-md-list-item` was removed in 2026.11 and
+ * `ha-list` / `ha-list-item` were removed in 2026.12; none are used).
+ * `loadCardHelpers()` is still awaited once, as the custom card docs
  * recommend, so a card rendered outside a dashboard (card picker, editor preview)
  * gets the same set.
  */

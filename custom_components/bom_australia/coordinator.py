@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter, defaultdict
 import contextlib
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
@@ -114,6 +115,14 @@ def is_fresh(coordinator: TimestampDataUpdateCoordinator[Any]) -> bool:
 
 # How long a request waits for a source's fetch that is already running.
 ATTEMPT_WAIT = 60
+
+# Cap parallel warning detail requests during severe weather outbreaks.
+MAX_CONCURRENT_WARNING_FETCHES = 5
+
+
+def station_unavailable_issue_id(entry_id: str) -> str:
+    """Return the repair issue identifier for an unavailable station."""
+    return f"{ISSUE_STATION_UNAVAILABLE}_{entry_id}"
 
 
 class AttemptTrackingCoordinator[DataT](TimestampDataUpdateCoordinator[DataT]):
@@ -251,7 +260,7 @@ class BomObservationCoordinator(BomCoordinator[Observation]):
 
     @property
     def _issue_id(self) -> str:
-        return f"{ISSUE_STATION_UNAVAILABLE}_{self.config_entry.entry_id}"
+        return station_unavailable_issue_id(self.config_entry.entry_id)
 
     @override
     async def _fetch(self) -> Observation:
@@ -338,18 +347,26 @@ class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
     @override
     async def _fetch(self) -> list[WeatherWarning]:
         warnings = await self.client.get_warnings(self.location.coordinate)
-        # Fetch the full text only once per warning issue.
+        # Fetch the full text only once per warning issue, with bounded
+        # concurrency so severe weather outbreaks do not burst requests.
         keys = {warning.id: (warning.id, warning.issued_at) for warning in warnings}
         missing = [w for w in warnings if keys[w.id] not in self._messages]
-        results = await asyncio.gather(
-            *(self.client.get_warning(warning.id) for warning in missing),
-            return_exceptions=True,
-        )
-        for warning, result in zip(missing, results, strict=True):
-            if isinstance(result, WarningDetails):
-                self._messages[keys[warning.id]] = result.message
-            elif not isinstance(result, BomError):
-                raise result
+        if missing:
+            semaphore = asyncio.Semaphore(MAX_CONCURRENT_WARNING_FETCHES)
+
+            async def _fetch_detail(warning_id: str) -> WarningDetails:
+                async with semaphore:
+                    return await self.client.get_warning(warning_id)
+
+            results = await asyncio.gather(
+                *(_fetch_detail(warning.id) for warning in missing),
+                return_exceptions=True,
+            )
+            for warning, result in zip(missing, results, strict=True):
+                if isinstance(result, WarningDetails):
+                    self._messages[keys[warning.id]] = result.message
+                elif not isinstance(result, BomError):
+                    raise result
         current = set(keys.values())
         self._messages = {k: v for k, v in self._messages.items() if k in current}
         return [
@@ -433,26 +450,28 @@ DAILY_PARAMETERS = [
 FOG_CODES = frozenset({45, 48})
 
 
-def _daytime_code(hours: list[OpenMeteoHour], day: date) -> int | None:
-    """Return the most common daytime weather code of a day's hours."""
-    codes = [
-        hour.weather_code
-        for hour in hours
-        if hour.time.date() == day and hour.is_day and hour.weather_code is not None
-    ]
-    if not codes:
-        return None
-    return max(set(codes), key=lambda code: (codes.count(code), code))
+def _daytime_codes_by_day(hours: list[OpenMeteoHour]) -> dict[date, int]:
+    """Return the most common daytime weather code for each day."""
+    counts_by_day: dict[date, Counter[int]] = defaultdict(Counter)
+    for hour in hours:
+        if hour.is_day and hour.weather_code is not None:
+            counts_by_day[hour.time.date()][hour.weather_code] += 1
+    return {
+        day: max(counts.items(), key=lambda item: (item[1], item[0]))[0]
+        for day, counts in counts_by_day.items()
+    }
 
 
-def _daily_code(code: int | None, hours: list[OpenMeteoHour], day: date) -> int | None:
+def _daily_code(
+    code: int | None, daytime_codes: dict[date, int], day: date
+) -> int | None:
     """Return a day's weather code.
 
     Open-Meteo's daily code is the most severe code of any hour, so a little
     early-morning fog labels a hot, clear day as foggy. Fog days use the most
     common daytime code instead.
     """
-    if code in FOG_CODES and (daytime := _daytime_code(hours, day)) is not None:
+    if code in FOG_CODES and (daytime := daytime_codes.get(day)) is not None:
         return daytime
     return code
 
@@ -554,11 +573,14 @@ class OpenMeteoCoordinator(AttemptTrackingCoordinator[OpenMeteoForecast]):
             ]
         days: list[OpenMeteoDay] = []
         if (daily := forecast.daily) is not None:
+            daytime_codes = _daytime_codes_by_day(hours)
             days = [
                 OpenMeteoDay(
                     date=day,
                     start=datetime.combine(day, datetime.min.time(), tz),
-                    weather_code=_daily_code(_at(daily.weather_code, i), hours, day),
+                    weather_code=_daily_code(
+                        _at(daily.weather_code, i), daytime_codes, day
+                    ),
                     temp_max=_at(daily.temperature_2m_max, i),
                     temp_min=_at(daily.temperature_2m_min, i),
                     precipitation=_at(daily.precipitation_sum, i),

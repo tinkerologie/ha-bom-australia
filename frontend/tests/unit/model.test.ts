@@ -70,6 +70,12 @@ describe("entity resolution", () => {
     expect(todayState(hass(), DEVICE, KEY.tempMax)?.entity_id).toBe("sensor.brisbane_max_temperature_day_0");
     expect(todayState(hass(), DEVICE, KEY.nowLabel)).toBeUndefined();
   });
+
+  it("handles missing entity registry cleanly", () => {
+    const empty = hass({ entities: undefined as unknown as HomeAssistant["entities"] });
+    expect(integrationDevices(empty)).toEqual([]);
+    expect(weatherEntityId(empty, DEVICE)).toBeUndefined();
+  });
 });
 
 describe("weather model", () => {

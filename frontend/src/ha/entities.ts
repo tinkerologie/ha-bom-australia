@@ -21,8 +21,10 @@ const registryCache = new WeakMap<object, RegistryIndex>();
 
 function registryIndex(hass: HomeAssistant): RegistryIndex {
   const cacheKey = hass.entities;
-  const cached = registryCache.get(cacheKey);
-  if (cached) return cached;
+  if (cacheKey) {
+    const cached = registryCache.get(cacheKey);
+    if (cached) return cached;
+  }
 
   const byKey = new Map<string, Map<string, string[]>>();
   const weather = new Map<string, string>();
@@ -44,7 +46,7 @@ function registryIndex(hass: HomeAssistant): RegistryIndex {
   for (const id of owners) if (!ordered.includes(id)) ordered.push(id);
 
   const index = { devices: ordered, byKey, weather };
-  registryCache.set(cacheKey, index);
+  if (cacheKey) registryCache.set(cacheKey, index);
   return index;
 }
 

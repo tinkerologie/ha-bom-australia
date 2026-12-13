@@ -87,6 +87,26 @@ async def test_condition_unknown_without_icon(
     assert hass.states.get("weather.brisbane").state == "unknown"
 
 
+async def test_native_visibility_unit_converts_on_imperial(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """Explicit native_visibility_unit (km) converts to miles on US customary."""
+    from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    obs = mock_client.get_observation.side_effect
+    assert obs is not None
+
+    async def obs_with_visibility(state: str, station_id: str):
+        return replace(await obs(state, station_id), visibility=10.0)
+
+    mock_client.get_observation.side_effect = obs_with_visibility
+    await setup_integration(hass, mock_config_entry)
+    state = hass.states.get("weather.brisbane")
+    assert state.attributes["visibility_unit"] == "mi"
+    assert state.attributes["visibility"] == pytest.approx(6.21, abs=0.05)
+
+
 @pytest.mark.parametrize(
     ("descriptor", "is_night", "expected"),
     [

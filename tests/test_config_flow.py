@@ -86,6 +86,16 @@ async def test_locations_cannot_connect(
     assert result["step_id"] == "town"
 
 
+async def test_empty_locations_cannot_connect(
+    hass: HomeAssistant, mock_client: MagicMock
+) -> None:
+    mock_client.get_forecast_locations.return_value = []
+    result = await _start(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
 async def test_stations_cannot_connect(
     hass: HomeAssistant, mock_client: MagicMock
 ) -> None:

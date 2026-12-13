@@ -25,3 +25,17 @@ async def test_diagnostics(
     await setup_integration(hass, mock_config_entry)
     diagnostics = await async_get_config_entry_diagnostics(hass, mock_config_entry)
     assert diagnostics == snapshot(exclude=props("last_update_success_time"))
+
+
+async def test_diagnostics_handles_missing_data(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    await setup_integration(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    runtime.observation.data = None
+    runtime.daily.data = None
+    diagnostics = await async_get_config_entry_diagnostics(hass, mock_config_entry)
+    assert diagnostics["observation"] is None
+    assert diagnostics["daily_forecast"] is None
