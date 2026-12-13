@@ -92,6 +92,9 @@ filterwarnings = [
     "error",
     "default::DeprecationWarning",
     "default::PendingDeprecationWarning",
+    # cryptography's CryptographyDeprecationWarning inherits from UserWarning,
+    # triggered when hass_nabucasa imports acme on newer cryptography versions.
+    'default:DSA is deprecated:UserWarning:acme\.crypto_util',
     'error::DeprecationWarning:custom_components\.bom_australia(\.|$)',
     'error::PendingDeprecationWarning:custom_components\.bom_australia(\.|$)',
 ]
