@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
+from syrupy.filters import props
 
 from custom_components.bom_australia.const import CONF_FORECAST_DAYS
 from homeassistant.const import Platform
@@ -33,7 +34,15 @@ async def test_sensors(
     snapshot: SnapshotAssertion,
 ) -> None:
     await setup_integration(hass, mock_config_entry)
-    await snapshot_platform(hass, entity_registry, snapshot, mock_config_entry.entry_id)
+    # HA Core dev (2027.1) stamps disabled_by=INTEGRATION in snapshot_platform even
+    # when entity_registry_enabled_by_default is active; test_disabled_by_default
+    # asserts disabled-by-default status directly.
+    await snapshot_platform(
+        hass,
+        entity_registry,
+        snapshot.with_defaults(exclude=props("disabled_by")),
+        mock_config_entry.entry_id,
+    )
 
 
 async def test_disabled_by_default(
