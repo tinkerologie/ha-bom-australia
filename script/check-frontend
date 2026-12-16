@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# script/check-frontend: type-check, lint, test, build, and verify the committed card bundle.
+set -euo pipefail
+cd "$(dirname "$0")/../frontend"
+npm run typecheck
+npm run lint:modern
+npm test
+npm run build
+changes="$(git status --porcelain --untracked-files=all -- ../custom_components/bom_australia/frontend/)"
+if [[ -n "$changes" ]]; then
+    echo "The committed card bundle is out of date:" >&2
+    echo "$changes" >&2
+    exit 1
+fi
