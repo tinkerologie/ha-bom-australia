@@ -55,7 +55,7 @@ async def test_disabled_by_default(
     entry = entity_registry.async_get("sensor.brisbane_rain_amount_min_day_0")
     assert entry is not None
     assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
-    assert hass.states.get("sensor.brisbane_temperature").state == "28.6"
+    assert hass.states.get("sensor.brisbane_temperature").state == "31.6"
 
 
 async def test_forecast_days_option_removes_stale_entities(
@@ -104,3 +104,67 @@ async def test_missing_forecast_day(
     state = hass.states.get("sensor.brisbane_max_temperature_day_1")
     assert state.state == "unknown"
     assert "date" not in state.attributes
+
+
+async def test_now_sensors_disabled_by_default(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """The four now/later sensors remain registered and disabled by default."""
+    await setup_integration(hass, mock_config_entry)
+    for entity_id, unique_id in (
+        ("sensor.brisbane_now_label", "QLD_PT001_now_label"),
+        ("sensor.brisbane_now_temperature", "QLD_PT001_now_temp"),
+        ("sensor.brisbane_later_label", "QLD_PT001_later_label"),
+        ("sensor.brisbane_later_temperature", "QLD_PT001_later_temp"),
+    ):
+        entry = entity_registry.async_get(entity_id)
+        assert entry is not None
+        assert entry.unique_id == unique_id
+        assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_now_sensors_unknown_when_now_is_none(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """When enabled, now/later sensors report unknown when DailyForecast.now is None."""
+    assert mock_client.get_daily_forecast.return_value.now is None
+    await setup_integration(hass, mock_config_entry)
+    for entity_id in (
+        "sensor.brisbane_now_label",
+        "sensor.brisbane_now_temperature",
+        "sensor.brisbane_later_label",
+        "sensor.brisbane_later_temperature",
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == "unknown"
+
+
+@pytest.mark.parametrize("group_type", ["major", "minor"])
+async def test_warning_attributes(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    group_type: str,
+) -> None:
+    """Active warning attributes expose group_type, short_title=None, and plain text."""
+    warnings = mock_client.get_warnings.return_value
+    mock_client.get_warnings.return_value = [
+        replace(warnings[0], group_type=group_type)
+    ]
+    await setup_integration(hass, mock_config_entry)
+    state = hass.states.get("sensor.brisbane_warnings")
+    assert state is not None
+    assert state.state == "1"
+    items = state.attributes["warnings"]
+    assert len(items) == 1
+    warning = items[0]
+    assert warning["group_type"] == group_type
+    assert warning["short_title"] is None
+    assert warning["message"]
+    assert "<" not in warning["message"]
+    assert ">" not in warning["message"]

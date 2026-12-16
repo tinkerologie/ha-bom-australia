@@ -10,14 +10,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from bom_weather_api import BomClient, WarningDetails
 from bom_weather_api.parsers import (
-    merge_legacy_daily,
-    parse_legacy_hourly,
-    parse_legacy_warning,
-    parse_legacy_warnings,
+    merge_daily_extras,
+    parse_astro,
+    parse_hourly_forecast,
     parse_locations,
     parse_observation,
     parse_precis,
     parse_stations,
+    parse_warning_details,
+    parse_warnings,
 )
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -39,8 +40,8 @@ from .fixtures.deprecations import HANDLER as DEPRECATION_REPORTS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
-# The fixtures were captured from BoM shortly after this time.
-NOW = "2026-10-28T02:00:00+00:00"
+# The fixtures were captured from BoM shortly before this time.
+NOW = "2026-12-16T01:00:00+00:00"
 
 ENTRY_DATA = {
     CONF_LOCATION_AAC: "QLD_PT001",
@@ -116,19 +117,30 @@ def mock_client() -> Generator[MagicMock]:
         return parse_observation(fixture_bytes("IDQ60920.xml"), station_id)
 
     client.get_observation = AsyncMock(side_effect=get_observation)
+    astro = parse_astro(
+        fixture_json("astro.json"), fallback_timezone="Australia/Brisbane"
+    )
     client.get_daily_forecast = AsyncMock(
-        return_value=merge_legacy_daily(
+        return_value=merge_daily_extras(
             parse_precis(fixture_bytes("IDQ11295.xml"), "QLD_PT001"),
-            fixture_json("daily.json"),
+            daily=fixture_json("daily.json"),
+            texts=fixture_json("texts.json"),
+            astro=astro,
+            timezone="Australia/Brisbane",
         )
     )
     client.get_hourly_forecast = AsyncMock(
-        return_value=parse_legacy_hourly(fixture_json("hourly.json"))
+        return_value=parse_hourly_forecast(
+            fixture_json("1hourly.json"),
+            fixture_json("3hourly.json"),
+            astro,
+            fallback_timezone="Australia/Brisbane",
+        )
     )
     client.get_warnings = AsyncMock(
-        return_value=parse_legacy_warnings(fixture_json("warnings_active.json"))
+        return_value=parse_warnings(fixture_json("warnings_list.json"))
     )
-    detail: WarningDetails = parse_legacy_warning(fixture_json("warning_detail.json"))
+    detail: WarningDetails = parse_warning_details(fixture_json("warning_detail.json"))
     client.get_warning = AsyncMock(return_value=detail)
 
     factory = MagicMock(return_value=client)

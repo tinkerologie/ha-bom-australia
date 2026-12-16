@@ -137,7 +137,7 @@ async def test_daily_forecast_extended(
     assert dates == sorted(dates)
     assert len(dates) == len(set(dates))
     assert dates[len(bom_days)] > bom_days[-1].date
-    assert dates[-1] == date(2026, 11, 11)
+    assert dates[-1] == date(2026, 12, 29)
     assert forecast[len(bom_days) :] == snapshot
 
 
@@ -166,9 +166,9 @@ async def test_hourly_falls_back_to_open_meteo(
     await setup_integration(hass, open_meteo_entry)
     assert open_meteo_entry.state is ConfigEntryState.LOADED
     hourly = await _forecast(hass, "hourly")
-    # From the hour before "now" (2026-10-28 12:00 AEST) to the end of day 15.
-    assert hourly[0]["datetime"] == "2026-10-28T12:00:00+10:00"
-    assert hourly[-1]["datetime"] == "2026-11-11T23:00:00+10:00"
+    # From the hour before "now" (2026-12-16 11:00 AEST) to the end of day 15.
+    assert hourly[0]["datetime"] == "2026-12-16T11:00:00+10:00"
+    assert hourly[-1]["datetime"] == "2026-12-30T23:00:00+10:00"
     assert hourly[:3] == snapshot
 
 
@@ -293,7 +293,7 @@ async def test_updates_pushed_to_subscribers(
     await runtime.open_meteo.async_refresh()
     await hass.async_block_till_done()
     assert len(received["daily"]) == 1
-    assert len(received["daily"][0]) == 15
+    assert len(received["daily"][0]) == 14
     assert len(received["hourly"]) == 1
 
     # BoM's hourly forecast fails: subscribers switch to Open-Meteo's ...
@@ -344,7 +344,7 @@ async def test_stale_sources_refreshed_on_demand(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
     await hass.async_block_till_done()
     assert open_meteo.call_count == 3
-    assert len(await _forecast(hass, "daily")) == 15
+    assert len(await _forecast(hass, "daily")) == 14
 
 
 async def test_cached_hourly_not_served_after_sources_fail(
@@ -574,7 +574,7 @@ async def test_daily_extension_recovers_without_polling(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
     await hass.async_block_till_done()
     assert aioclient_mock.call_count == 1
-    assert len(await _forecast(hass, "daily")) == 15
+    assert len(await _forecast(hass, "daily")) == 14
 
 
 async def test_no_source_fresh(
