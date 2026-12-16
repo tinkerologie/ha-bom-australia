@@ -208,7 +208,7 @@ automation:
       - action: notify.mobile_app_phone
         data:
           title: "{{ state_attr('sensor.brisbane_warnings', 'warnings')[0].title }}"
-          message: "{{ state_attr('sensor.brisbane_warnings', 'warnings')[0].message | default('') | truncate(200) }}"
+          message: "{{ state_attr('sensor.brisbane_warnings', 'warnings')[0].message | default('', true) | truncate(200) }}"
 ```
 
 Skip the irrigation when rain is likely:

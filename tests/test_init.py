@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-from bom_weather_api import BomConnectionError, BomNotFoundError, BomRateLimitError
+from bom_weather_api import (
+    BomConnectionError,
+    BomNotFoundError,
+    BomRateLimitError,
+    BomResponseError,
+)
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
@@ -47,7 +52,7 @@ async def test_setup_retry_on_required_data(
 async def test_setup_without_app_api(
     hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
 ) -> None:
-    """FTP data keeps working when the BoM app API is unavailable."""
+    """FTP data keeps working when the BoM JSON API is unavailable."""
     mock_client.get_hourly_forecast.side_effect = BomConnectionError("down")
     mock_client.get_warnings.side_effect = BomConnectionError("down")
     await setup_integration(hass, mock_config_entry)
@@ -93,6 +98,22 @@ async def test_station_unavailable_issue(
     mock_client.get_observation.side_effect = side_effect
     async_fire_time_changed(hass, timedelta(minutes=22) + dt_util.utcnow())
     await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_waf_404_does_not_create_station_unavailable_issue(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Non-JSON WAF 404 (BomResponseError) is a transient failure, not a decommissioned station."""
+    await setup_integration(hass, mock_config_entry)
+    issue_id = f"station_unavailable_{mock_config_entry.entry_id}"
+    mock_client.get_observation.side_effect = BomResponseError("waf", status=404)
+    async_fire_time_changed(hass, timedelta(minutes=11) + dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert not mock_config_entry.runtime_data.observation.last_update_success
     assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
@@ -154,6 +175,24 @@ async def test_warning_message_failure_is_retried(
     await coordinator.async_refresh()
     assert mock_client.get_warning.await_count == 2
     assert coordinator.data[0].message is not None
+
+
+async def test_warning_message_invalid_id_degrades_and_caches(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A non-standard upstream warning ID leaves message=None without failing warnings."""
+    mock_client.get_warning.side_effect = ValueError("Invalid warning product ID")
+    await setup_integration(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.warnings
+    assert coordinator.last_update_success
+    assert len(coordinator.data) == 1
+    assert coordinator.data[0].message is None
+    assert mock_client.get_warning.await_count == 1
+
+    # Cached as None so an invalid ID is not retried on every 5-minute poll.
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert mock_client.get_warning.await_count == 1
 
 
 async def test_warning_message_unexpected_error(
