@@ -9,4 +9,8 @@ else
     uv run --locked ruff format .
     uv run --locked ruff check --fix .
 fi
-uv run --locked mypy custom_components/bom_australia
+if [[ -n "${BOM_API_PATH:-}" ]]; then
+    uv run --locked --with-editable "$BOM_API_PATH" python -m mypy custom_components/bom_australia
+else
+    uv run --locked mypy custom_components/bom_australia
+fi

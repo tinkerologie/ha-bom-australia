@@ -7,6 +7,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ -n "${BOM_API_PATH:-}" ]]; then
-    exec uv run --locked --with-editable "$BOM_API_PATH" pytest "$@"
+    exec uv run --locked --with-editable "$BOM_API_PATH" python -m pytest "$@"
 fi
 exec uv run --locked pytest "$@"

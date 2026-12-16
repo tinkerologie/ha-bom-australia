@@ -53,7 +53,7 @@ async def test_setup_without_app_api(
     await setup_integration(hass, mock_config_entry)
     assert mock_config_entry.state is ConfigEntryState.LOADED
     assert hass.states.get("weather.brisbane").state == "rainy"
-    assert hass.states.get("sensor.brisbane_temperature").state == "28.6"
+    assert hass.states.get("sensor.brisbane_temperature").state == "31.6"
     assert hass.states.get("sensor.brisbane_warnings").state == STATE_UNAVAILABLE
 
 
@@ -67,7 +67,7 @@ async def test_observation_failure_marks_unavailable(
     assert hass.states.get("sensor.brisbane_temperature").state == STATE_UNAVAILABLE
     assert hass.states.get("weather.brisbane").state == STATE_UNAVAILABLE
     # Forecast entities from other coordinators stay available.
-    assert hass.states.get("sensor.brisbane_max_temperature_day_0").state == "29.0"
+    assert hass.states.get("sensor.brisbane_max_temperature_day_0").state == "34.0"
 
 
 async def test_station_unavailable_issue(

@@ -17,7 +17,7 @@ For each forecast town you add:
 
 - A **weather entity** (`weather.<town>`) with:
   - current conditions from the nearest BoM weather station
-  - a 7-day daily forecast and a 72-hour hourly forecast, for the default weather card and `weather.get_forecasts`
+  - a 7-day daily forecast and a ~7-day (up to 168-hour) hourly forecast, for the default weather card and `weather.get_forecasts`
 - **Observation sensors**: temperature, feels like, dew point, humidity,
   pressure, wind speed, gust and direction, and rain since 9am. Max gust, the
   day's observed max/min temperature, rain to 9am, delta-T, visibility and
@@ -25,7 +25,7 @@ For each forecast town you add:
 - **Daily forecast sensors** for today, tomorrow and up to 7 days:
   - enabled by default: max/min temperature, summary, extended forecast, chance of rain, rain amount, UV index and fire danger
   - disabled by default: UV category and sun-protection times, sunrise/sunset, icon descriptor, and min/max rain amounts
-- **Now and later** sensors, the "Max 29 / Overnight min 17" values from the BoM app (disabled by default).
+- **Now and later** sensors (disabled by default; retained for existing setups, currently unknown because BoM's API no longer provides this summary).
 - A **warnings** sensor: the number of current BoM warnings for the location,
   with each warning's title, type, phase, issue/expiry times and full message
   in its `warnings` attribute.
@@ -38,17 +38,17 @@ library, which combines:
 | Data | Source |
 |---|---|
 | Forecast towns, daily town forecast, station observations | BoM's official [anonymous FTP data feeds](https://www.bom.gov.au/catalogue/data-feeds.shtml) (`ftp.bom.gov.au`) |
-| Hourly forecast, warnings, and the extended text, UV, fire danger and sun times in the daily forecast | The JSON API behind the BoM app (`api.weather.bom.gov.au`) |
+| Hourly forecast, warnings, and the extended text, UV, fire danger and sun times in the daily forecast | BoM's JSON API (`api.bom.gov.au/apikey/v1`) |
 
 The anonymous FTP products are published by BoM as free to access for
-non-commercial use. The app API is undocumented and not intended for public
-use. If it changes or becomes unavailable, hourly forecasts, warnings and the
-daily extras become unavailable, but current conditions and the core daily
-forecast keep working.
+non-commercial use. The `api.bom.gov.au/apikey/v1` JSON API is undocumented and
+not intended for public use. If it changes or becomes unavailable, hourly
+forecasts, warnings and the daily extras become unavailable, but current
+conditions and the core daily forecast keep working.
 
-The integration identifies itself honestly to BoM and polls conservatively
-(see [Data updates](#data-updates)). It does not use the bom.gov.au website
-API, which blocks automated clients.
+The integration identifies itself honestly to BoM with a non-browser
+`User-Agent` and polls conservatively (see [Data updates](#data-updates)). It
+never impersonates a browser or spoofs `Origin`/`Referer` headers.
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
@@ -112,7 +112,7 @@ accurate free global model for Australia) once an hour and uses it to:
 
 - **extend the daily forecast** on the weather entity from BoM's 7 days to 15
   days. BoM's days always come first; Open-Meteo only adds the days after them;
-- **fill the hourly forecast** when the BoM app API is unavailable. While BoM's
+- **fill the hourly forecast** when BoM's JSON API is unavailable. While BoM's
   hourly forecast works, it is always used.
 
 Sensors and warnings stay BoM-only. The forecast card shows up to 15 days when
@@ -208,7 +208,7 @@ automation:
       - action: notify.mobile_app_phone
         data:
           title: "{{ state_attr('sensor.brisbane_warnings', 'warnings')[0].title }}"
-          message: "{{ state_attr('sensor.brisbane_warnings', 'warnings')[0].short_title }}"
+          message: "{{ state_attr('sensor.brisbane_warnings', 'warnings')[0].message | default('') | truncate(200) }}"
 ```
 
 Skip the irrigation when rain is likely:
@@ -252,7 +252,8 @@ actions:
 - Forecasts are only available for BoM forecast towns, not for any
   coordinate. Pick the nearest town.
 - Hourly forecasts, warnings and the daily extras (extended text, UV, fire
-  danger, sunrise and sunset) depend on the unofficial BoM app API.
+  danger, sunrise and sunset) depend on BoM's undocumented JSON API
+  (`api.bom.gov.au/apikey/v1`).
 - BoM sometimes omits values, for example today's minimum temperature after
   the morning or today's icon late in the evening. Those entities then show as
   unknown rather than a made-up value.
@@ -267,7 +268,7 @@ actions:
   Home Assistant can reach `ftp.bom.gov.au` on port 21.
 - **A "weather station is not reporting" repair** appears: the station has
   stopped reporting. Use **Reconfigure** to pick another one.
-- **Hourly forecast or warnings unavailable**: the BoM app API is down or has
+- **Hourly forecast or warnings unavailable**: BoM's JSON API is down or has
   changed. Check the logs and open an issue if it persists.
 
 Enable debug logging:
