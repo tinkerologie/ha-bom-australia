@@ -31,6 +31,7 @@ Dependencies are managed with uv: `pyproject.toml` dependency groups and the com
 ```bash
 script/setup                 # uv sync --locked into .venv
 script/lint                  # ruff format + ruff check --fix + mypy
+script/check-frontend        # frontend typecheck, lint:modern, vitest, vite build & bundle check
 script/test --cov            # tests with coverage (keep ≥ 95%)
 script/test --snapshot-update
 BOM_LIVE=1 script/test tests/test_live.py   # end-to-end against live BoM
@@ -39,34 +40,7 @@ script/develop               # run HA on :8123 with this integration
 
 ## Home Assistant deprecations
 
-Home Assistant logs deprecated use by integrations instead of raising, so CI checks
-for it explicitly:
-
-- **Current release (blocking):** pytest turns every warning into an error, and an
-  autouse fixture (`tests/fixtures/deprecations.py`, installed from
-  `tests/__init__.py`) fails a test when Home Assistant logs "Detected that custom
-  integration 'bom_australia' …", "The deprecated … was used from bom_australia" or
-  "custom_components.bom_australia.<module>::<Class> provides the deprecated …".
-- **Next release (early warning):** the weekly `HA Next` workflow tests the newest
-  `homeassistant` on PyPI (betas included) and Core `dev`: it imports every module
-  (`script/import_smoke.py`), runs the tests when a matching
-  `pytest-homeassistant` exists (Core `dev` carries its own), and runs Hassfest. Failures open
-  one issue per channel labelled `ha-next` and `bug`.
-- **Developer blog:** the weekly `HA Dev Blog` workflow (`script/ha_dev_blog.py`)
-  opens an issue labelled `ha-dev-blog` and `enhancement` for each post that
-  deprecates or removes code the integration uses.
-
-When one of these fires: read the linked run or post, replace the deprecated API
-with its successor, and keep the integration working on the minimum Home Assistant
-version in `hacs.json`.
-
-Run the checks locally:
-
-```bash
-script/test                                       # current release, blocking
-.venv/bin/python script/import_smoke.py           # import smoke on the installed HA
-HA_VERSION=2026.11.0 ./script/hassfest --skip-plugins ""   # Hassfest for a release
-```
+When `HA Next`, `HA Dev Blog`, or deprecation test failures fire, read `docs/agents/deprecations.md` for the check commands and remediation workflow.
 
 ## Releases
 
@@ -86,4 +60,4 @@ Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, 
 
 ### Domain docs
 
-Single-context (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`.
+Single-context (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`. Review checklist: `CODING_STANDARDS.md`.
