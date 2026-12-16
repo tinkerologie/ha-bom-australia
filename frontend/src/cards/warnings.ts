@@ -169,14 +169,23 @@ export class WarningsCard extends BomCard<WarningsCardConfig> {
       warning.expires ? t(hass, "warnings.expires", { time: formatDateTime(hass, warning.expires) ?? "" }) : undefined,
     ].filter(Boolean);
     const message = stringAttr(warning.message);
+    const shortTitleBadge =
+      warning.short_title && warning.short_title !== title ? badge(warning.short_title, tone, "mdi:alert") : nothing;
+    const phaseBadge =
+      phase && PHASES.has(phase) ? badge(t(hass, `warnings.phase.${phase}` as TranslationKey), "grey") : nothing;
+    const hasBadges = shortTitleBadge !== nothing || phaseBadge !== nothing;
     return html`<div class="warning" role="listitem">
       ${bubble(warningIcon(warning.type), tone)}
       <div class="body">
         <h3 class="title">${title}</h3>
-        <div class="badges">
-          ${warning.short_title && warning.short_title !== title ? badge(warning.short_title, tone, "mdi:alert") : nothing}
-          ${phase && PHASES.has(phase) ? badge(t(hass, `warnings.phase.${phase}` as TranslationKey), "grey") : nothing}
-        </div>
+        ${
+          hasBadges
+            ? html`<div class="badges">
+                ${shortTitleBadge}
+                ${phaseBadge}
+              </div>`
+            : nothing
+        }
         ${times.length ? html`<span class="secondary">${times.join(" · ")}</span>` : nothing}
         ${
           message

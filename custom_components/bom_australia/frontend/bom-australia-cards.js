@@ -522,7 +522,7 @@ var e=`https://github.com/tinkerologie/ha-bom-australia#dashboard-cards`,t=[`now
     </button>`}renderToday(e){let t=V(e,this.deviceId,i.shortText),n=this.daily.forecast?.[0],r=this.weather,a=Q(n?.temperature),o=Q(n?.templow),s=[a===void 0?void 0:u(e,`now.max`,{value:Z(e,r,`temperature`,a)}),o===void 0?void 0:u(e,`now.min`,{value:Z(e,r,`temperature`,o)})].filter(Boolean),c=t&&!Y(t)?t.state:void 0;return!c&&s.length===0?j:k`<div class="today">
       ${c?k`<span class="summary">${c}</span>`:j}
       ${s.length?k`<span class="secondary">${s.join(` · `)}</span>`:j}
-    </div>`}renderStats(e,t){let n=[],r=this.deviceId,a=V(e,r,i.rainChance),o=V(e,r,i.rainAmountRange);if(a&&!Y(a)){let t=[u(e,`now.rain_value`,{chance:wt(e,a)})];o&&!Y(o)&&o.state!==`0 mm`&&t.unshift(o.state),n.push({icon:`mdi:umbrella-outline`,label:u(e,`now.rain`),value:t.join(`, `),tone:`blue`,entityId:a.entity_id})}let s=V(e,r,i.uvIndex),c=s&&!Y(s)?Q(s.state):Q(t.attributes.uv_index);if(c!==void 0){let t=Ft(c),r=t?u(e,`uv.${t}`):``;n.push({icon:`mdi:sun-wireless-outline`,label:u(e,`now.uv`),value:`${Math.round(c)} ${r}`.trim(),tone:It(t),entityId:s?.entity_id})}if(t.attributes.wind_speed!=null){let a=z(e,r,i.windDirection),o=t.attributes.wind_gust_speed,s=[a&&!Y(a)?a.state:void 0,Z(e,t,`wind_speed`)].filter(Boolean).join(` `),c=o==null?``:`, ${u(e,`now.gusting`,{value:Z(e,t,`wind_gust_speed`)})}`;n.push({icon:`mdi:weather-windy`,label:u(e,`now.wind`),value:s+c,tone:`grey`,entityId:a?.entity_id})}return t.attributes.humidity!==void 0&&t.attributes.humidity!==null&&n.push({icon:`mdi:water-percent`,label:u(e,`now.humidity`),value:Z(e,t,`humidity`),tone:`blue`}),k`<div class="stats">${n.map(e=>this.renderStat(e))}</div>`}renderStat(e){let t=k`<ha-icon .icon=${e.icon} aria-hidden="true"></ha-icon>
+    </div>`}renderStats(e,t){let n=[],r=this.deviceId,a=V(e,r,i.rainChance),o=V(e,r,i.rainAmountRange);if(a&&!Y(a)){let t=[u(e,`now.rain_value`,{chance:wt(e,a)})];o&&!Y(o)&&o.state!==`0 mm`&&t.unshift(o.state),n.push({icon:`mdi:umbrella-outline`,label:u(e,`now.rain`),value:t.join(`, `),tone:`blue`,entityId:a.entity_id})}let s=V(e,r,i.uvIndex),c=s&&!Y(s)?Q(s.state):Q(t.attributes.uv_index);if(c!==void 0){let t=Math.round(c),r=Ft(t),i=r?u(e,`uv.${r}`):``;n.push({icon:`mdi:sun-wireless-outline`,label:u(e,`now.uv`),value:`${t} ${i}`.trim(),tone:It(r),entityId:s?.entity_id})}if(t.attributes.wind_speed!=null){let a=z(e,r,i.windDirection),o=t.attributes.wind_gust_speed,s=[a&&!Y(a)?a.state:void 0,Z(e,t,`wind_speed`)].filter(Boolean).join(` `),c=o==null?``:`, ${u(e,`now.gusting`,{value:Z(e,t,`wind_gust_speed`)})}`;n.push({icon:`mdi:weather-windy`,label:u(e,`now.wind`),value:s+c,tone:`grey`,entityId:a?.entity_id})}return t.attributes.humidity!==void 0&&t.attributes.humidity!==null&&n.push({icon:`mdi:water-percent`,label:u(e,`now.humidity`),value:Z(e,t,`humidity`),tone:`blue`}),k`<div class="stats">${n.map(e=>this.renderStat(e))}</div>`}renderStat(e){let t=k`<ha-icon .icon=${e.icon} aria-hidden="true"></ha-icon>
       <span class="text"><span class="label">${e.label}</span><span class="value">${e.value}</span></span>`,n=ot({"--tone":st(e.tone)});return e.entityId?k`<button class="stat" style=${n} @click=${()=>this.moreInfo(e.entityId)}>${t}</button>`:k`<div class="stat" style=${n}>${t}</div>`}renderBadges(e){let t=[],n=V(e,this.deviceId,i.fireDanger);n&&!Y(n)&&t.push(k`<button @click=${()=>this.moreInfo(n.entity_id)}>
           ${H(`${u(e,`now.fire_danger`)}: ${n.state}`,Lt(n.state),`mdi:fire`)}
         </button>`);let r=z(e,this.deviceId,i.warnings),a=r?Q(r.state):void 0;return r&&a&&t.push(k`<button @click=${()=>this.moreInfo(r.entity_id)}>
@@ -642,14 +642,14 @@ var e=`https://github.com/tinkerologie/ha-bom-australia#dashboard-cards`,t=[`now
         ${a.length>o?ft(e,this._expanded,a.length,()=>this._expanded=!this._expanded):j}`,k`
       ${dt({title:this.cardTitle(),icon:r?`mdi:alert`:`mdi:alert-outline`,count:r?ee(e,`warnings.count`,r):void 0,subtitle:this.townName,detailsLabel:this.cardTitle(),onDetails:n?()=>this.moreInfo(n.entity_id):void 0})}
       <div class="content">${c}</div>
-    `}renderWarning(e,t){let n=$(t.title)??$(t.short_title)??``,r=zt(t.group_type),i=$(t.phase),a=[t.issued?u(e,`warnings.issued`,{time:Ot(e,t.issued)??``}):void 0,t.expires?u(e,`warnings.expires`,{time:kt(e,t.expires)??``}):void 0].filter(Boolean),o=$(t.message);return k`<div class="warning" role="listitem">
+    `}renderWarning(e,t){let n=$(t.title)??$(t.short_title)??``,r=zt(t.group_type),i=$(t.phase),a=[t.issued?u(e,`warnings.issued`,{time:Ot(e,t.issued)??``}):void 0,t.expires?u(e,`warnings.expires`,{time:kt(e,t.expires)??``}):void 0].filter(Boolean),o=$(t.message),s=t.short_title&&t.short_title!==n?H(t.short_title,r,`mdi:alert`):j,c=i&&Qt.has(i)?H(u(e,`warnings.phase.${i}`),`grey`):j,l=s!==j||c!==j;return k`<div class="warning" role="listitem">
       ${lt(Rt(t.type),r)}
       <div class="body">
         <h3 class="title">${n}</h3>
-        <div class="badges">
-          ${t.short_title&&t.short_title!==n?H(t.short_title,r,`mdi:alert`):j}
-          ${i&&Qt.has(i)?H(u(e,`warnings.phase.${i}`),`grey`):j}
-        </div>
+        ${l?k`<div class="badges">
+                ${s}
+                ${c}
+              </div>`:j}
         ${a.length?k`<span class="secondary">${a.join(` · `)}</span>`:j}
         ${o?k`<details>
                 <summary>${u(e,`warnings.show_message`)}</summary>

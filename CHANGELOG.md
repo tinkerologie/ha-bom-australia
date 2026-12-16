@@ -6,6 +6,30 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-16
+
+Restores BoM hourly forecasts, weather warnings, and daily forecast extras
+following the December 2026 shutdown (`HTTP 403`) of BoM's legacy app API.
+Existing config entries and entity unique IDs continue working without
+reconfiguration.
+
+### Fixed
+
+- Updated `bom-weather-api` to `0.3.0`, migrating hourly forecasts, weather
+  warnings (and warning details), and daily forecast extras (extended text, UV
+  index and protection window, fire danger rating, and sunrise/sunset times)
+  from the defunct `api.weather.bom.gov.au/v1` API to
+  `https://api.bom.gov.au/apikey/v1` using an honest non-browser User-Agent,
+  while retaining BoM's official anonymous FTP feeds for forecast locations,
+  observation stations, observations, and base 7-day précis forecasts.
+- Restored native BoM hourly forecasts across the full ~168-hour (7-day)
+  horizon.
+- Preserved warning severity cues on the Lovelace warnings card (`major` /
+  `minor` derived from active BoM severity codes) and prevented partial district
+  cancellations from suppressing active warnings.
+- Left the disabled-by-default `now` / `later` sensors reporting `unknown`
+  rather than synthesising values no longer provided by BoM.
+
 ## [2026.12.0] - 2026-12-13
 
 Ready for Home Assistant 2026.12, with Platinum strict typing, faster startup

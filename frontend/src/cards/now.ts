@@ -262,12 +262,13 @@ export class NowCard extends BomCard<BaseCardConfig> {
     const uv = todayState(hass, device, KEY.uvIndex);
     const uvIndex = uv && !isUnavailable(uv) ? numberAttr(uv.state) : numberAttr(weather.attributes.uv_index);
     if (uvIndex !== undefined) {
-      const category = uvCategory(uvIndex);
+      const roundedUv = Math.round(uvIndex);
+      const category = uvCategory(roundedUv);
       const categoryLabel = category ? t(hass, `uv.${category}` as TranslationKey) : "";
       stats.push({
         icon: "mdi:sun-wireless-outline",
         label: t(hass, "now.uv"),
-        value: `${Math.round(uvIndex)} ${categoryLabel}`.trim(),
+        value: `${roundedUv} ${categoryLabel}`.trim(),
         tone: uvTone(category),
         entityId: uv?.entity_id,
       });
