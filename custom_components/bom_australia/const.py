@@ -73,8 +73,8 @@ MAX_WARNING_MESSAGE_LENGTH: Final = 4000
 
 ISSUE_STATION_UNAVAILABLE: Final = "station_unavailable"
 
-# BoM icon descriptors (both the FTP icon codes and the BoM app API, which
-# sometimes uses plural forms) mapped to Home Assistant weather conditions.
+# BoM icon descriptors (from FTP icon codes and JSON API responses, which
+# occasionally use plural forms) mapped to Home Assistant weather conditions.
 # HA has no haze, dust, frost or cyclone condition.
 CONDITION_MAP: Final[dict[str, str]] = {
     "sunny": ATTR_CONDITION_SUNNY,

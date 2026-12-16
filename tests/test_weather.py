@@ -58,6 +58,27 @@ async def test_forecasts(
     assert response == snapshot
 
 
+async def test_hourly_forecast_full_horizon(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Weather entity passes through the full apikey/v1 (~7-day) hourly horizon."""
+    await setup_integration(hass, mock_config_entry)
+    response = await hass.services.async_call(
+        WEATHER_DOMAIN,
+        SERVICE_GET_FORECASTS,
+        {"entity_id": "weather.brisbane", "type": "hourly"},
+        blocking=True,
+        return_response=True,
+    )
+    forecast = response["weather.brisbane"]["forecast"]
+    bom_hours = mock_client.get_hourly_forecast.return_value.hours
+    assert len(forecast) > 72
+    assert len(forecast) == len(bom_hours) - 1
+    assert forecast[-1]["datetime"] == bom_hours[-1].time.isoformat()
+
+
 async def test_condition_falls_back_to_daily(
     hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
 ) -> None:

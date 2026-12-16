@@ -365,6 +365,13 @@ class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
             for warning, result in zip(missing, results, strict=True):
                 if isinstance(result, WarningDetails):
                     self._messages[keys[warning.id]] = result.message
+                elif isinstance(result, ValueError):
+                    _LOGGER.debug(
+                        "Skipping warning detail fetch for non-standard ID %r: %s",
+                        warning.id,
+                        result,
+                    )
+                    self._messages[keys[warning.id]] = None
                 elif not isinstance(result, BomError):
                     raise result
         current = set(keys.values())
@@ -487,7 +494,7 @@ class OpenMeteoCoordinator(AttemptTrackingCoordinator[OpenMeteoForecast]):
     """Optional secondary forecast from Open-Meteo (ECMWF IFS).
 
     Used to extend the daily forecast past BoM's seven days and to fill the
-    hourly forecast when the BoM app API is unavailable. It never makes the
+    hourly forecast when the BoM JSON API is unavailable. It never makes the
     integration fail: errors only leave this coordinator without data.
     """
 

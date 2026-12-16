@@ -39,13 +39,15 @@ reviewed on 2026-10-28.
 
 ## Data source change
 
-Upstream relies only on the undocumented app API (`api.weather.bom.gov.au`),
-and PR #291 moves to the bom.gov.au website API (`api.bom.gov.au/apikey/v1`).
-On 2026-10-28 that website API rejected automated clients ("Your access is
-blocked due to the detection of a potential automated access request") unless
-they impersonated a browser.
+This integration bases current conditions and daily forecasts on BoM's official
+anonymous FTP products so the core keeps working if any JSON endpoint changes.
 
-This integration bases current conditions and daily forecasts on BoM's
-official anonymous FTP products. The app API is only used for hourly
-forecasts, warnings and daily extras, so the core keeps working if that API
-goes away.
+Historically (as of 2026-10-28), hourly forecasts, warnings, and daily extras
+used BoM's app API (`api.weather.bom.gov.au`) because `api.bom.gov.au/apikey/v1`
+rejected User-Agent strings containing URLs. In December 2026
+`api.weather.bom.gov.au` began returning HTTP 403; since `2026.12.1`
+(`bom-weather-api 0.3.0`), those optional feeds use
+`https://api.bom.gov.au/apikey/v1` with an honest non-browser User-Agent (no
+URLs or browser impersonation), while keeping official anonymous FTP for
+forecast locations, observation stations, observations, and base précis
+forecasts.
