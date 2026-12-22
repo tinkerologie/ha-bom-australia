@@ -2,7 +2,7 @@
 
 <!-- ha-marketplace:exclude-start -->
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories)
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-41BDF5?style=for-the-badge)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?style=for-the-badge)
 ![Quality scale](https://img.shields.io/badge/quality%20scale-gold-FFD700?style=for-the-badge)
 <!-- ha-marketplace:exclude-end -->
 
