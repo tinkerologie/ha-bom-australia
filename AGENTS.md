@@ -1,7 +1,7 @@
 # Agent instructions
 
 Home Assistant custom integration `bom_australia` for Australian Bureau of
-Meteorology data. Targets Home Assistant 2026.9+ and Python 3.14.
+Meteorology data. Targets Home Assistant 2026.12+ and Python 3.14.
 
 ## Layout
 

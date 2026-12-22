@@ -32,7 +32,7 @@ from homeassistant.components.weather import (
     ATTR_CONDITION_POURING,
     ATTR_CONDITION_SUNNY,
     DOMAIN as WEATHER_DOMAIN,
-    SERVICE_GET_FORECASTS,
+    WeatherService,
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ATTRIBUTION, Platform
@@ -77,7 +77,7 @@ def open_meteo(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
 async def _forecast(hass: HomeAssistant, forecast_type: str) -> list[dict[str, Any]]:
     response = await hass.services.async_call(
         WEATHER_DOMAIN,
-        SERVICE_GET_FORECASTS,
+        WeatherService.GET_FORECASTS,
         {"entity_id": "weather.brisbane", "type": forecast_type},
         blocking=True,
         return_response=True,

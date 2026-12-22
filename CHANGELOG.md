@@ -6,6 +6,15 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+### Changed
+
+- Ready for Home Assistant 2027.1+: raised the minimum Home Assistant version in
+  `hacs.json` to `2026.12.0` and migrated deprecated
+  `homeassistant.components.weather.SERVICE_GET_FORECASTS` usage in the test
+  suite to `WeatherService.GET_FORECASTS`
+  ([#57](https://github.com/tinkerologie/ha-bom-australia/issues/57),
+  [#52](https://github.com/tinkerologie/ha-bom-australia/issues/52)).
+
 ## [2026.12.1] - 2026-12-16
 
 Restores BoM hourly forecasts, weather warnings, and daily forecast extras

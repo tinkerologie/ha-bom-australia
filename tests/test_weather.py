@@ -10,10 +10,7 @@ from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.bom_australia.weather import map_condition
-from homeassistant.components.weather import (
-    DOMAIN as WEATHER_DOMAIN,
-    SERVICE_GET_FORECASTS,
-)
+from homeassistant.components.weather import DOMAIN as WEATHER_DOMAIN, WeatherService
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -50,7 +47,7 @@ async def test_forecasts(
     await setup_integration(hass, mock_config_entry)
     response = await hass.services.async_call(
         WEATHER_DOMAIN,
-        SERVICE_GET_FORECASTS,
+        WeatherService.GET_FORECASTS,
         {"entity_id": "weather.brisbane", "type": forecast_type},
         blocking=True,
         return_response=True,
@@ -67,7 +64,7 @@ async def test_hourly_forecast_full_horizon(
     await setup_integration(hass, mock_config_entry)
     response = await hass.services.async_call(
         WEATHER_DOMAIN,
-        SERVICE_GET_FORECASTS,
+        WeatherService.GET_FORECASTS,
         {"entity_id": "weather.brisbane", "type": "hourly"},
         blocking=True,
         return_response=True,
