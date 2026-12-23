@@ -29,7 +29,7 @@
   ],
   "quality_scale": "platinum",
   "requirements": [
-    "bom-weather-api==0.3.0",
+    "bom-weather-api==0.4.0",
     "open-meteo>=1.0.1"
   ],
   "version": "2026.12.1"
