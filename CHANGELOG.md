@@ -6,6 +6,13 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+### Added
+
+- `WarningsCard` now recognises BoM `"alert"` phase warnings with an `"Alert"`
+  badge and explicitly maps icons for all 16 official BoM Warning Families
+  (including Bushwalkers, Coastal Hazard, Road Weather, and Severe Weather)
+  ([#61](https://github.com/tinkerologie/ha-bom-australia/issues/61)).
+
 ### Changed
 
 - Ready for Home Assistant 2027.1+: raised the minimum Home Assistant version in
