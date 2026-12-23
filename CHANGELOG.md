@@ -13,6 +13,10 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
   Flood Warning `river_heights`) in the unrecorded `warnings` attribute of the
   warnings sensor
   ([#62](https://github.com/tinkerologie/ha-bom-australia/issues/62)).
+- `WarningsCard` now recognises BoM `"alert"` phase warnings with an `"Alert"`
+  badge and explicitly maps icons for all 16 official BoM Warning Families
+  (including Bushwalkers, Coastal Hazard, Road Weather, and Severe Weather)
+  ([#61](https://github.com/tinkerologie/ha-bom-australia/issues/61)).
 
 ### Changed
 
@@ -28,6 +32,15 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
   suite to `WeatherService.GET_FORECASTS`
   ([#57](https://github.com/tinkerologie/ha-bom-australia/issues/57),
   [#52](https://github.com/tinkerologie/ha-bom-australia/issues/52)).
+
+### Fixed
+
+- Emitted `is_daytime` on BoM and Open-Meteo hourly forecast entries (preserving
+  `None` when daytime status is unknown) so nighttime partly-cloudy icons render
+  accurately ([#60](https://github.com/tinkerologie/ha-bom-australia/issues/60)).
+- Remapped `haze`, `hazy`, `dust`, and `dusty` weather conditions from `fog` to
+  `cloudy` while keeping `fog` mapped to `fog`
+  ([#60](https://github.com/tinkerologie/ha-bom-australia/issues/60)).
 
 ## [2026.12.1] - 2026-12-16
 

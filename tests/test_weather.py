@@ -76,6 +76,40 @@ async def test_hourly_forecast_full_horizon(
     assert forecast[-1]["datetime"] == bom_hours[-1].time.isoformat()
 
 
+async def test_hourly_forecast_is_daytime(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """BoM hourly forecasts emit is_daytime from is_night, preserving None."""
+    hourly = mock_client.get_hourly_forecast.return_value
+    # Skip index 0 (before the 1-hour lookback cutoff) and craft three consecutive
+    # future hours covering daytime, nighttime, and unknown astronomy.
+    base = hourly.hours[1:4]
+    mock_client.get_hourly_forecast.return_value = replace(
+        hourly,
+        hours=(
+            replace(base[0], is_night=False, icon_descriptor="partly_cloudy"),
+            replace(base[1], is_night=True, icon_descriptor="partly_cloudy"),
+            replace(base[2], is_night=None, icon_descriptor="partly_cloudy"),
+        ),
+    )
+    await setup_integration(hass, mock_config_entry)
+    response = await hass.services.async_call(
+        WEATHER_DOMAIN,
+        WeatherService.GET_FORECASTS,
+        {"entity_id": "weather.brisbane", "type": "hourly"},
+        blocking=True,
+        return_response=True,
+    )
+    forecast = response["weather.brisbane"]["forecast"]
+    assert len(forecast) == 3
+    assert forecast[0]["is_daytime"] is True
+    assert forecast[1]["is_daytime"] is False
+    assert "is_daytime" in forecast[2]
+    assert forecast[2]["is_daytime"] is None
+
+
 async def test_condition_falls_back_to_daily(
     hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
 ) -> None:
@@ -125,6 +159,37 @@ async def test_native_visibility_unit_converts_on_imperial(
     assert state.attributes["visibility"] == pytest.approx(6.21, abs=0.05)
 
 
+async def test_haze_dust_and_fog_conditions(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Australian haze and dust report as cloudy while fog stays fog (upstream #269)."""
+    hourly = mock_client.get_hourly_forecast.return_value
+    base = hourly.hours[1:6]
+    descriptors = ("haze", "hazy", "dust", "dusty", "fog")
+    mock_client.get_hourly_forecast.return_value = replace(
+        hourly,
+        hours=tuple(
+            replace(hour, icon_descriptor=descriptor, is_night=False)
+            for hour, descriptor in zip(base, descriptors, strict=True)
+        ),
+    )
+    await setup_integration(hass, mock_config_entry)
+    assert hass.states.get("weather.brisbane").state == "cloudy"
+    response = await hass.services.async_call(
+        WEATHER_DOMAIN,
+        WeatherService.GET_FORECASTS,
+        {"entity_id": "weather.brisbane", "type": "hourly"},
+        blocking=True,
+        return_response=True,
+    )
+    conditions = [
+        entry["condition"] for entry in response["weather.brisbane"]["forecast"]
+    ]
+    assert conditions == ["cloudy", "cloudy", "cloudy", "cloudy", "fog"]
+
+
 @pytest.mark.parametrize(
     ("descriptor", "is_night", "expected"),
     [
@@ -134,6 +199,11 @@ async def test_native_visibility_unit_converts_on_imperial(
         ("clear", True, "clear-night"),
         ("clear", None, "clear-night"),
         ("mostly_sunny", True, "partlycloudy"),
+        ("haze", False, "cloudy"),
+        ("hazy", False, "cloudy"),
+        ("dust", False, "cloudy"),
+        ("dusty", False, "cloudy"),
+        ("fog", False, "fog"),
         ("heavy_showers", False, "pouring"),
         ("storm", False, "lightning-rainy"),
         ("cyclone", False, "exceptional"),

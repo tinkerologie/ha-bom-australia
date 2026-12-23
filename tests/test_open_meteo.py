@@ -172,6 +172,27 @@ async def test_hourly_falls_back_to_open_meteo(
     assert hourly[:3] == snapshot
 
 
+async def test_hourly_open_meteo_is_daytime(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    open_meteo_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Open-Meteo hourly forecasts emit is_daytime from is_day, preserving None."""
+    data = json.loads(fixture_bytes("open_meteo.json"))
+    # Index 11 is 2026-12-16T11:00+10:00 (the first returned hour).
+    data["hourly"]["is_day"][11:14] = [1, 0, None]
+    aioclient_mock.get(OPEN_METEO_URL, text=json.dumps(data), headers=JSON)
+    mock_client.get_hourly_forecast.side_effect = BomConnectionError("down")
+    await setup_integration(hass, open_meteo_entry)
+
+    hourly = await _forecast(hass, "hourly")
+    assert hourly[0]["is_daytime"] is True
+    assert hourly[1]["is_daytime"] is False
+    assert "is_daytime" in hourly[2]
+    assert hourly[2]["is_daytime"] is None
+
+
 async def test_no_hourly_without_either_source(
     hass: HomeAssistant,
     mock_client: MagicMock,
