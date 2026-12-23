@@ -6,6 +6,14 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-23
+
+Adds rich structured BoM weather warning details (including Flood River Heights
+and safe HTTPS reference links), expands warning phase and icon support,
+improves hourly daytime and haze/dust weather conditions, and prepares the
+integration for Home Assistant 2027.1+
+([#59](https://github.com/tinkerologie/ha-bom-australia/issues/59)).
+
 ### Added
 
 - `WarningsCard` now renders structured warning details inside the expandable
@@ -19,9 +27,10 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
   Flood Warning `river_heights`) in the unrecorded `warnings` attribute of the
   warnings sensor
   ([#62](https://github.com/tinkerologie/ha-bom-australia/issues/62)).
-- `WarningsCard` now recognises BoM `"alert"` phase warnings with an `"Alert"`
-  badge and explicitly maps icons for all 16 official BoM Warning Families
-  (including Bushwalkers, Coastal Hazard, Road Weather, and Severe Weather)
+- `WarningsCard` now recognises BoM `"alert"` phase warnings (case-insensitively)
+  with an `"Alert"` badge and explicitly maps icons for all 16 official BoM
+  Warning Families (including Bushwalkers, Coastal Hazard, Road Weather, and
+  Severe Weather)
   ([#61](https://github.com/tinkerologie/ha-bom-australia/issues/61)).
 
 ### Changed
@@ -29,7 +38,7 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 - Updated `bom-weather-api` to `0.4.0` and hardened `BomWarningsCoordinator` to
   cache full `WarningDetails` per `(id, issued_at)` revision, reject stale
   mismatched revisions, and apply a 15-minute per-revision failure cooldown
-  (honouring longer `Retry-After` delays) while fetching newly published
+  (honouring `Retry-After` delays up to 6 hours) while fetching newly published
   revisions immediately
   ([#62](https://github.com/tinkerologie/ha-bom-australia/issues/62)).
 - Ready for Home Assistant 2027.1+: raised the minimum Home Assistant version in

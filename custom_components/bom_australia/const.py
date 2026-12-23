@@ -70,9 +70,12 @@ CURRENT_HOUR_TOLERANCE: Final = timedelta(minutes=90)
 # Home Assistant state values are limited to 255 characters.
 MAX_STATE_LENGTH: Final = 255
 MAX_WARNING_MESSAGE_LENGTH: Final = 4000
+MAX_WARNING_LINK_LENGTH: Final = 2048
+MAX_WARNING_LOCATION_LENGTH: Final = 256
 MAX_WARNING_REFERENCE_LINKS: Final = 20
 MAX_WARNING_RIVER_HEIGHTS: Final = 50
 WARNING_DETAIL_FAILURE_COOLDOWN: Final = timedelta(minutes=15)
+WARNING_DETAIL_MAX_COOLDOWN: Final = 6 * 60 * 60
 
 ISSUE_STATION_UNAVAILABLE: Final = "station_unavailable"
 

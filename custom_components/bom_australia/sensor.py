@@ -43,6 +43,8 @@ from .const import (
     CONF_FORECAST_DAYS,
     DEFAULT_FORECAST_DAYS,
     MAX_STATE_LENGTH,
+    MAX_WARNING_LINK_LENGTH,
+    MAX_WARNING_LOCATION_LENGTH,
     MAX_WARNING_MESSAGE_LENGTH,
     MAX_WARNING_REFERENCE_LINKS,
     MAX_WARNING_RIVER_HEIGHTS,
@@ -84,6 +86,7 @@ def _safe_reference_links(urls: Sequence[str]) -> list[str]:
             break
         if (
             not url
+            or len(url) > MAX_WARNING_LINK_LENGTH
             or "\\" in url
             or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url)
         ):
@@ -105,15 +108,22 @@ def _safe_reference_links(urls: Sequence[str]) -> list[str]:
 
 def _serialize_river_heights(rows: Sequence[RiverHeight]) -> list[dict[str, Any]]:
     """Serialize up to MAX_WARNING_RIVER_HEIGHTS flood river-height rows."""
-    return [
-        {
-            "location": row.location,
-            "height": row.height,
-            "tendency": row.tendency,
-            "observed_at": row.observed_at.isoformat() if row.observed_at else None,
-        }
-        for row in rows[:MAX_WARNING_RIVER_HEIGHTS]
-    ]
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        if len(result) >= MAX_WARNING_RIVER_HEIGHTS:
+            break
+        location = row.location.strip()[:MAX_WARNING_LOCATION_LENGTH]
+        if not location:
+            continue
+        result.append(
+            {
+                "location": location,
+                "height": row.height,
+                "tendency": row.tendency,
+                "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+            }
+        )
+    return result
 
 
 @dataclass(frozen=True, kw_only=True)

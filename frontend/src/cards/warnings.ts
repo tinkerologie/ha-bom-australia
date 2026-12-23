@@ -7,7 +7,16 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { KEY, type EntityKey } from "../const";
 import { stateFor } from "../ha/entities";
-import { formatDateTime, formatNumber, isUnavailable, listAttr, numberAttr, relativeTime, stringAttr } from "../ha/format";
+import {
+  formatDateTime,
+  formatNumber,
+  isUnavailable,
+  listAttr,
+  numberAttr,
+  relativeTime,
+  safeHttpsUrl,
+  stringAttr,
+} from "../ha/format";
 import { t, tCount, type TranslationKey } from "../localize/localize";
 import { alert, badge, bubble, empty, header, showAll } from "../components/render";
 import { warningIcon, warningTone } from "../model/weather";
@@ -54,25 +63,14 @@ interface Warning {
 const DEFAULT_MAX_ITEMS = 5;
 const PHASES = new Set(["alert", "new", "update", "renewal", "upgrade", "downgrade", "final"]);
 const TENDENCIES = new Set(["rising", "falling", "steady"]);
-// Reject whitespace, ASCII control chars, DEL, and backslashes before URL parsing.
-const UNSAFE_URL_CHARS = /[\s\u0000-\u001f\u007f\\]/;
 
 /** Return deduplicated, strictly validated `https://` URLs from a raw attribute list. */
 function safeHttpsLinks(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const links = new Set<string>();
   for (const item of value) {
-    if (typeof item !== "string") continue;
-    const trimmed = item.trim();
-    if (!trimmed || UNSAFE_URL_CHARS.test(trimmed)) continue;
-    let parsed: URL;
-    try {
-      parsed = new URL(trimmed);
-    } catch {
-      continue;
-    }
-    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) continue;
-    links.add(parsed.href);
+    const safe = safeHttpsUrl(item);
+    if (safe) links.add(safe);
   }
   return [...links];
 }
@@ -379,7 +377,7 @@ export class WarningsCard extends BomCard<WarningsCardConfig> {
   private renderWarning(hass: HomeAssistant, warning: Warning): TemplateResult {
     const title = stringAttr(warning.title) ?? stringAttr(warning.short_title) ?? "";
     const tone = warningTone(warning.group_type);
-    const phase = stringAttr(warning.phase);
+    const phase = stringAttr(warning.phase)?.toLowerCase();
     const times = [
       warning.issued ? t(hass, "warnings.issued", { time: relativeTime(hass, warning.issued) ?? "" }) : undefined,
       warning.expires ? t(hass, "warnings.expires", { time: formatDateTime(hass, warning.expires) ?? "" }) : undefined,

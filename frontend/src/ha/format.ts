@@ -93,19 +93,28 @@ export function formatDateTime(
   }
 }
 
+const MAX_SAFE_URL_LENGTH = 2048;
+// Reject whitespace, ASCII control chars, DEL, and backslashes before URL parsing.
+const UNSAFE_URL_CHARS = /[\s\u0000-\u001f\u007f\\]/;
+
 /**
- * Only absolute http(s) URLs from upstream feeds may become links (#26): anything else,
- * including `javascript:` and `data:` URLs, renders as plain text.
+ * Only absolute `https://` URLs from upstream feeds may become links (#26):
+ * anything else — including `http:`, `javascript:`, `data:`, userinfo, control
+ * chars, backslashes, or overlong strings — returns `undefined`.
  */
-export function safeUrl(value: unknown): string | undefined {
-  if (typeof value !== "string" || !value.trim()) return undefined;
+export function safeHttpsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_SAFE_URL_LENGTH || UNSAFE_URL_CHARS.test(trimmed)) return undefined;
   let url: URL;
   try {
-    url = new URL(value.trim());
+    url = new URL(trimmed);
   } catch {
     return undefined;
   }
-  return url.protocol === "http:" || url.protocol === "https:" ? url.href : undefined;
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return undefined;
+  if (url.href.length > MAX_SAFE_URL_LENGTH) return undefined;
+  return url.href;
 }
 
 /** Number from an attribute, keeping 0 (never treated as missing). */
