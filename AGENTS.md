@@ -31,7 +31,7 @@ Dependencies are managed with uv: `pyproject.toml` dependency groups and the com
 ```bash
 script/setup                 # uv sync --locked into .venv
 script/lint                  # ruff format + ruff check --fix + mypy
-script/check-frontend        # frontend typecheck, lint:modern, vitest, vite build & bundle check
+script/check-frontend        # frontend typecheck, lint:modern, vitest, vite build, playwright & bundle check
 script/test --cov            # tests with coverage (keep ≥ 95%)
 script/test --snapshot-update
 BOM_LIVE=1 script/test tests/test_live.py   # end-to-end against live BoM
