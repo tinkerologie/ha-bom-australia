@@ -8,6 +8,12 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ### Added
 
+- `WarningsCard` now renders structured warning details inside the expandable
+  disclosure section (affected areas, validity period, warning message, a
+  compact Flood River Heights table, safety advice, next-issue notice, and
+  validated clickable `https://` reference links) while keeping collapsed
+  warning rows compact
+  ([#63](https://github.com/tinkerologie/ha-bom-australia/issues/63)).
 - Exposed structured warning details (`affected_areas`, `safety_advice`,
   `validity_period`, `next_issue`, bounded `https://` `reference_links`, and
   Flood Warning `river_heights`) in the unrecorded `warnings` attribute of the
