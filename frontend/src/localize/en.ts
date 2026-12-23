@@ -48,6 +48,7 @@ export const en = {
   "warnings.show_message": "Show full warning",
   "warnings.count": "{count} current",
   "warnings.count_one": "{count} current",
+  "warnings.phase.alert": "Alert",
   "warnings.phase.new": "New",
   "warnings.phase.update": "Update",
   "warnings.phase.renewal": "Renewal",

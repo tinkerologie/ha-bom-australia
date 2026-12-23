@@ -102,10 +102,33 @@ describe("weather model", () => {
     expect(fireDangerTone("No rating")).toBe("grey");
   });
 
-  it("chooses warning icons and tones", () => {
-    expect(warningIcon("flood_warning")).toBe("mdi:home-flood");
-    expect(warningIcon("severe_thunderstorm_warning")).toBe("mdi:weather-lightning-rainy");
+  it.each([
+    ["bushwalkers_weather_alert", "mdi:hiking"],
+    ["coastal_hazard_warning", "mdi:waves"],
+    ["fire_weather_warning", "mdi:fire-alert"],
+    ["flood_warning", "mdi:home-flood"],
+    ["flood_watch", "mdi:home-flood"],
+    ["frost_warning", "mdi:snowflake-alert"],
+    ["hazardous_surf_warning", "mdi:waves"],
+    ["heatwave_warning", "mdi:thermometer-alert"],
+    ["marine_wind_warning", "mdi:weather-windy"],
+    ["ocean_wind_warning", "mdi:weather-windy"],
+    ["road_weather_alert", "mdi:road-variant"],
+    ["severe_thunderstorm_warning", "mdi:weather-lightning-rainy"],
+    ["severe_weather_warning", "mdi:weather-pouring"],
+    ["sheep_graziers_warning", "mdi:snowflake-alert"],
+    ["tropical_cyclone_warning", "mdi:weather-hurricane"],
+    ["tsunami_warning", "mdi:waves"],
+  ] as const)("maps official BoM Warning Family %s to %s", (family, icon) => {
+    expect(warningIcon(family)).toBe(icon);
+  });
+
+  it("handles unknown, prototype-key, and fallback warning types and tones", () => {
     expect(warningIcon("something_new")).toBe("mdi:alert-outline");
+    expect(warningIcon(undefined)).toBe("mdi:alert-outline");
+    expect(warningIcon("toString")).toBe("mdi:alert-outline");
+    expect(warningIcon("constructor")).toBe("mdi:alert-outline");
+    expect(warningIcon("dust_storm")).toBe("mdi:weather-hazy");
     expect(warningTone("major")).toBe("red");
     expect(warningTone("minor")).toBe("amber");
   });

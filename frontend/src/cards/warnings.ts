@@ -32,7 +32,7 @@ interface Warning {
 }
 
 const DEFAULT_MAX_ITEMS = 5;
-const PHASES = new Set(["new", "update", "renewal", "upgrade", "downgrade", "final"]);
+const PHASES = new Set(["alert", "new", "update", "renewal", "upgrade", "downgrade", "final"]);
 
 export class WarningsCard extends BomCard<WarningsCardConfig> {
   static override properties = { ...BomCard.properties, _expanded: { state: true } };
