@@ -6,8 +6,22 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+### Added
+
+- Exposed structured warning details (`affected_areas`, `safety_advice`,
+  `validity_period`, `next_issue`, bounded `https://` `reference_links`, and
+  Flood Warning `river_heights`) in the unrecorded `warnings` attribute of the
+  warnings sensor
+  ([#62](https://github.com/tinkerologie/ha-bom-australia/issues/62)).
+
 ### Changed
 
+- Updated `bom-weather-api` to `0.4.0` and hardened `BomWarningsCoordinator` to
+  cache full `WarningDetails` per `(id, issued_at)` revision, reject stale
+  mismatched revisions, and apply a 15-minute per-revision failure cooldown
+  (honouring longer `Retry-After` delays) while fetching newly published
+  revisions immediately
+  ([#62](https://github.com/tinkerologie/ha-bom-australia/issues/62)).
 - Ready for Home Assistant 2027.1+: raised the minimum Home Assistant version in
   `hacs.json` to `2026.12.0` and migrated deprecated
   `homeassistant.components.weather.SERVICE_GET_FORECASTS` usage in the test
