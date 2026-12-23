@@ -6,6 +6,7 @@ npm run typecheck
 npm run lint:modern
 npm test
 npm run build
+npm run test:browser
 changes="$(git status --porcelain --untracked-files=all -- ../custom_components/bom_australia/frontend/)"
 if [[ -n "$changes" ]]; then
     echo "The committed card bundle is out of date:" >&2
