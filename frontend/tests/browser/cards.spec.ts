@@ -111,6 +111,85 @@ test("warnings card lists a warning and expands its text", async ({ page }) => {
   await card.screenshot({ path: "test-results/screenshots/warnings-active-light.png" });
 });
 
+test("warnings card renders alert phase badge and family icons", async ({ page }) => {
+  await setup(page);
+  const sensor = fixture.states["sensor.brisbane_warnings"];
+  const warnings = [
+    {
+      id: "IDQ20001",
+      type: "road_weather_alert",
+      title: "Road Weather Alert for Brisbane",
+      short_title: "Road Weather Alert",
+      phase: "alert",
+      group_type: "minor",
+      issued: "2026-10-27T04:29:27+00:00",
+    },
+    {
+      id: "IDQ20002",
+      type: "bushwalkers_weather_alert",
+      title: "Bushwalkers Weather Alert for South East Coast",
+      short_title: "Bushwalkers Weather Alert",
+      phase: "alert",
+      group_type: "minor",
+      issued: "2026-10-27T04:29:27+00:00",
+    },
+    {
+      id: "IDQ20003",
+      type: "coastal_hazard_warning",
+      title: "Coastal Hazard Warning for Sunshine Coast",
+      short_title: "Coastal Hazard Warning",
+      phase: "update",
+      group_type: "major",
+      issued: "2026-10-27T04:29:27+00:00",
+    },
+    {
+      id: "IDQ20004",
+      type: "severe_weather_warning",
+      title: "Severe Weather Warning for Wide Bay",
+      short_title: "Severe Weather Warning",
+      phase: "new",
+      group_type: "major",
+      issued: "2026-10-27T04:29:27+00:00",
+    },
+    {
+      id: "IDQ20005",
+      type: "marine_wind_warning",
+      title: "Strong Wind Warning for Moreton Bay",
+      phase: "unknown_phase",
+      group_type: "minor",
+      issued: "2026-10-27T04:29:27+00:00",
+    },
+  ];
+  const card = await mount(page, "bom-australia-warnings-card", { device: DEVICE }, {
+    states: {
+      "sensor.brisbane_warnings": {
+        ...sensor,
+        state: String(warnings.length),
+        attributes: { ...sensor.attributes, warnings },
+      },
+    },
+  });
+  const rows = card.locator(".warning");
+  await expect(rows).toHaveCount(5);
+
+  await expect(rows.nth(0).locator(".badges .badge")).toHaveText(["Road Weather Alert", "Alert"]);
+  await expect(rows.nth(1).locator(".badges .badge")).toHaveText(["Bushwalkers Weather Alert", "Alert"]);
+  await expect(rows.nth(2).locator(".badges .badge")).toHaveText(["Coastal Hazard Warning", "Update"]);
+  await expect(rows.nth(3).locator(".badges .badge")).toHaveText(["Severe Weather Warning", "New"]);
+  await expect(rows.nth(4).locator(".badges")).toHaveCount(0);
+
+  const icons = await rows
+    .locator(".bubble ha-icon")
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement & { icon?: string }).icon));
+  expect(icons).toEqual([
+    "mdi:road-variant",
+    "mdi:hiking",
+    "mdi:waves",
+    "mdi:weather-pouring",
+    "mdi:weather-windy",
+  ]);
+});
+
 test("now card links to the warnings when there are any", async ({ page }) => {
   await setup(page);
   const sensor = fixture.states["sensor.brisbane_warnings"];
