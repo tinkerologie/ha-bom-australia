@@ -10,6 +10,7 @@ import {
   todayState,
   weatherEntityId,
 } from "../../src/ha/entities";
+import { safeHttpsUrl } from "../../src/ha/format";
 import {
   conditionIcon,
   fireDangerTone,
@@ -145,5 +146,45 @@ describe("weather model", () => {
     expect(rangeBar(20, 30, 10, 30)).toEqual({ start: 50, width: 50 });
     expect(rangeBar(15, 15, 10, 30)?.width).toBe(2);
     expect(rangeBar(10, undefined, 10, 30)).toBeUndefined();
+  });
+});
+
+describe("safeHttpsUrl", () => {
+  it("accepts and normalizes strict https URLs up to 2048 characters", () => {
+    expect(safeHttpsUrl("https://www.bom.gov.au/qld/flood/")).toBe("https://www.bom.gov.au/qld/flood/");
+    expect(safeHttpsUrl("  HTTPS://WWW.BOM.GOV.AU/qld/flood/  ")).toBe("https://www.bom.gov.au/qld/flood/");
+
+    const prefix = "https://example.com/";
+    const exact = prefix + "a".repeat(2048 - prefix.length);
+    expect(exact.length).toBe(2048);
+    expect(safeHttpsUrl(exact)).toBe(exact);
+  });
+
+  it("rejects non-https schemes, userinfo, control chars, backslashes, and overlong URLs", () => {
+    const prefix = "https://example.com/";
+    const overlong = prefix + "b".repeat(2049 - prefix.length);
+    expect(overlong.length).toBe(2049);
+
+    for (const bad of [
+      undefined,
+      null,
+      42,
+      "",
+      "   ",
+      "http://www.bom.gov.au/",
+      "javascript:alert(1)",
+      "data:text/html,<h1>xss</h1>",
+      "ftp://ftp.bom.gov.au/anon/",
+      "https://user:pass@example.com/",
+      "https://user@example.com/",
+      "https://example.com/has space",
+      "https://example.com/ctrl\u0007char",
+      "https://example.com/del\u007fchar",
+      "https://example.com/back\\slash",
+      "not a url",
+      overlong,
+    ]) {
+      expect(safeHttpsUrl(bad), String(bad)).toBeUndefined();
+    }
   });
 });

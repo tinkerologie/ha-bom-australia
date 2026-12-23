@@ -14,6 +14,8 @@ from syrupy.filters import props
 
 from custom_components.bom_australia.const import (
     CONF_FORECAST_DAYS,
+    MAX_WARNING_LINK_LENGTH,
+    MAX_WARNING_LOCATION_LENGTH,
     MAX_WARNING_MESSAGE_LENGTH,
     MAX_WARNING_REFERENCE_LINKS,
     MAX_WARNING_RIVER_HEIGHTS,
@@ -276,6 +278,56 @@ async def test_warning_structured_details_and_caps(
         "tendency": None,
         "observed_at": None,
     }
+
+
+async def test_warning_item_length_bounds_and_blank_river_locations(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Reference links > 2048 chars are dropped and river locations are bounded/non-blank."""
+    base_warning = mock_client.get_warnings.return_value[0]
+    prefix = "https://example.com/"
+    exact_link = prefix + "a" * (MAX_WARNING_LINK_LENGTH - len(prefix))
+    overlong_link = prefix + "b" * (MAX_WARNING_LINK_LENGTH - len(prefix) + 1)
+    assert len(exact_link) == MAX_WARNING_LINK_LENGTH
+    assert len(overlong_link) == MAX_WARNING_LINK_LENGTH + 1
+
+    long_location = "  " + ("L" * (MAX_WARNING_LOCATION_LENGTH + 40)) + "  "
+    mock_client.get_warning.return_value = WarningDetails(
+        id=base_warning.id,
+        title=base_warning.title,
+        issued_at=base_warning.issued_at,
+        expires_at=base_warning.expires_at,
+        reference_links=(overlong_link, exact_link),
+        river_heights=(
+            RiverHeight(location="   \t\n  ", height=1.0),
+            RiverHeight(location="", height=2.0),
+            RiverHeight(location=long_location, height=3.5, tendency="rising"),
+            RiverHeight(location="  Brisbane City  ", height=1.25),
+        ),
+    )
+
+    await setup_integration(hass, mock_config_entry)
+    state = hass.states.get("sensor.brisbane_warnings")
+    assert state is not None
+    warning = state.attributes["warnings"][0]
+
+    assert warning["reference_links"] == [exact_link]
+    assert warning["river_heights"] == [
+        {
+            "location": "L" * MAX_WARNING_LOCATION_LENGTH,
+            "height": 3.5,
+            "tendency": "rising",
+            "observed_at": None,
+        },
+        {
+            "location": "Brisbane City",
+            "height": 1.25,
+            "tendency": None,
+            "observed_at": None,
+        },
+    ]
 
 
 async def test_warning_without_details_exposes_empty_structured_fields(

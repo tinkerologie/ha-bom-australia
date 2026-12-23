@@ -59,6 +59,7 @@ from .const import (
     OPEN_METEO_INTERVAL,
     OPEN_METEO_MODEL,
     WARNING_DETAIL_FAILURE_COOLDOWN,
+    WARNING_DETAIL_MAX_COOLDOWN,
     WARNINGS_INTERVAL,
 )
 
@@ -414,7 +415,13 @@ class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
                         isinstance(result, BomResponseError)
                         and result.retry_after is not None
                     ):
-                        cooldown = max(cooldown, float(result.retry_after))
+                        cooldown = max(
+                            cooldown,
+                            min(
+                                float(result.retry_after),
+                                WARNING_DETAIL_MAX_COOLDOWN,
+                            ),
+                        )
                     _LOGGER.debug(
                         "Deferring warning detail fetch for %s for %.0fs: %s",
                         warning.id,

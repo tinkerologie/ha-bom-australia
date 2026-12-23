@@ -17,7 +17,7 @@ from bom_weather_api import (
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.bom_australia.const import DOMAIN
+from custom_components.bom_australia.const import DOMAIN, WARNING_DETAIL_MAX_COOLDOWN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -303,6 +303,34 @@ async def test_warning_detail_retry_after_extends_cooldown(
     freezer.tick(timedelta(minutes=10))
     await coordinator.async_refresh()
     assert mock_client.get_warning.await_count == 3
+    assert coordinator.data[0].details is mock_client.get_warning.return_value
+
+
+async def test_warning_detail_retry_after_is_capped(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: Any,
+) -> None:
+    """An oversized Retry-After cannot suppress warning detail retries beyond 6 hours."""
+    mock_client.get_warning.side_effect = BomRateLimitError(
+        "slow down", status=429, retry_after=7 * 24 * 60 * 60
+    )
+    await setup_integration(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.warnings
+    assert coordinator.last_update_success
+    assert coordinator.data[0].details is None
+    assert mock_client.get_warning.await_count == 1
+
+    mock_client.get_warning.side_effect = None
+    freezer.tick(timedelta(seconds=WARNING_DETAIL_MAX_COOLDOWN - 60))
+    await coordinator.async_refresh()
+    assert mock_client.get_warning.await_count == 1
+    assert coordinator.data[0].details is None
+
+    freezer.tick(timedelta(seconds=60))
+    await coordinator.async_refresh()
+    assert mock_client.get_warning.await_count == 2
     assert coordinator.data[0].details is mock_client.get_warning.return_value
 
 

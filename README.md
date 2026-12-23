@@ -27,8 +27,10 @@ For each forecast town you add:
   - disabled by default: UV category and sun-protection times, sunrise/sunset, icon descriptor, and min/max rain amounts
 - **Now and later** sensors (disabled by default; retained for existing setups, currently unknown because BoM's API no longer provides this summary).
 - A **warnings** sensor: the number of current BoM warnings for the location,
-  with each warning's title, type, phase, issue/expiry times and full message
-  in its `warnings` attribute.
+  with each warning's title, type, phase, issue/expiry times, full message and
+  structured details (affected areas, safety advice, validity period, next
+  issue, HTTPS reference links and Flood River Heights) in its `warnings`
+  attribute.
 
 ## Data sources
 
@@ -145,7 +147,7 @@ Open the entry's menu under **Settings > Devices & services** and choose
 |---|---|
 | Observations | 10 minutes (BoM updates stations every 10 minutes) |
 | Daily and hourly forecasts | 30 minutes (BoM issues town forecasts a few times a day) |
-| Warnings | 5 minutes; each warning's full text is fetched once per issue |
+| Warnings | 5 minutes; each warning's structured details are fetched once per issue, with a per-revision failure cooldown if a detail request fails |
 | Open-Meteo (optional) | 60 minutes (ECMWF runs every 6 hours) |
 
 Each data set updates independently, so a problem with one source only makes
@@ -165,7 +167,7 @@ weather entity and accept the suggested card.
 | BoM weather | `custom:bom-australia-card` | All of the cards below in one card |
 | BoM now | `custom:bom-australia-now-card` | Current temperature and condition; today's summary and max/min; rain, UV, wind and humidity; fire danger and active warnings |
 | BoM forecast | `custom:bom-australia-forecast-card` | 7-day (or with Open-Meteo, up to 15-day) forecast with temperature range bars, rain chance and amount, and expandable BoM forecast text; hourly forecast |
-| BoM warnings | `custom:bom-australia-warnings-card` | Current warnings with their full text |
+| BoM warnings | `custom:bom-australia-warnings-card` | Current warnings with expandable structured details (affected areas, validity period, message, Flood River Heights, safety advice, next issue and HTTPS reference links) |
 | BoM observations | `custom:bom-australia-observations-card` | Latest station readings |
 
 Every card has a visual editor. Options:
