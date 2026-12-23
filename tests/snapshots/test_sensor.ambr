@@ -2815,6 +2815,7 @@
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
       'warnings': list([
         dict({
+          'affected_areas': 'Severe heatwave warning for: Peninsula, Gulf Country, Channel Country, Darling Downs and Granite Belt and Southeast Coast',
           'expires': '2026-12-16T10:10:21+00:00',
           'group_type': 'major',
           'id': 'IDQ21013',
@@ -2828,10 +2829,28 @@
             
             Severe heatwave conditions have eased below warning threshold over the Central West, however, low intensity heatwave conditions remain. Locations likely to be impacted include Brisbane Metropolitan Area, Aurukun, Birdsville, Beaudesert, Goondiwindi, Gold Coast, Ipswich, Kowanyama, Thursday Island and Weipa.
           ''',
+          'next_issue': 'The next heatwave warning will be issued by 3:00pm EST on Wednesday 16 December 2026',
           'phase': 'alert',
-          'short_title': None,
+          'reference_links': list([
+            'https://www.qld.gov.au/health/staying-healthy/environmental/heatsafe',
+          ]),
+          'river_heights': list([
+          ]),
+          'safety_advice': '''
+            Severe heatwaves can be dangerous for many people, especially older people, babies, children, pregnant and breastfeeding women, people with medical conditions and people who are unwell.
+            
+            Seek a place to keep cool, such as your home, a library, community centre or shopping centre.
+            
+            Close your windows and draw blinds, curtains or awnings early in the day to keep the heat out of your home.
+            
+            If available, use fans or air-conditioners to keep cool.
+            
+            For further safety information before, during and after heatwaves, visit https://www.qld.gov.au/health/staying-healthy/environmental/heatsafe
+          ''',
+          'short_title': 'Heatwave Warning',
           'title': 'Heatwave warning',
           'type': 'heatwave_warning',
+          'validity_period': 'Valid for Tuesday 15 December 2026 to Friday 18 December 2026',
         }),
       ]),
     }),

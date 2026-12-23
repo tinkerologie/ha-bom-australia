@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
+from bom_weather_api import BomConnectionError, RiverHeight, WarningDetails
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 from syrupy.filters import props
 
-from custom_components.bom_australia.const import CONF_FORECAST_DAYS
+from custom_components.bom_australia.const import (
+    CONF_FORECAST_DAYS,
+    MAX_WARNING_LINK_LENGTH,
+    MAX_WARNING_LOCATION_LENGTH,
+    MAX_WARNING_MESSAGE_LENGTH,
+    MAX_WARNING_REFERENCE_LINKS,
+    MAX_WARNING_RIVER_HEIGHTS,
+)
+from custom_components.bom_australia.sensor import BomWarningsSensor
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -151,7 +161,8 @@ async def test_warning_attributes(
     mock_config_entry: MockConfigEntry,
     group_type: str,
 ) -> None:
-    """Active warning attributes expose group_type, short_title=None, and plain text."""
+    """Active warning attributes expose structured details and stay unrecorded."""
+    assert "warnings" in BomWarningsSensor._unrecorded_attributes
     warnings = mock_client.get_warnings.return_value
     mock_client.get_warnings.return_value = [
         replace(warnings[0], group_type=group_type)
@@ -164,7 +175,177 @@ async def test_warning_attributes(
     assert len(items) == 1
     warning = items[0]
     assert warning["group_type"] == group_type
-    assert warning["short_title"] is None
+    assert warning["short_title"] == "Heatwave Warning"
     assert warning["message"]
     assert "<" not in warning["message"]
     assert ">" not in warning["message"]
+    assert warning["affected_areas"]
+    assert "Southeast Coast" in warning["affected_areas"]
+    assert warning["safety_advice"]
+    assert "keep cool" in warning["safety_advice"]
+    assert warning["validity_period"] == (
+        "Valid for Tuesday 15 December 2026 to Friday 18 December 2026"
+    )
+    assert warning["next_issue"] == (
+        "The next heatwave warning will be issued by 3:00pm EST "
+        "on Wednesday 16 December 2026"
+    )
+    assert warning["reference_links"] == [
+        "https://www.qld.gov.au/health/staying-healthy/environmental/heatsafe"
+    ]
+    assert warning["river_heights"] == []
+
+
+async def test_warning_structured_details_and_caps(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Structured warning fields enforce text, HTTPS link, and river-height caps."""
+    base_warning = mock_client.get_warnings.return_value[0]
+    observed = datetime(2026, 12, 15, 23, 30, tzinfo=UTC)
+    river_heights = (
+        RiverHeight(
+            location="Brisbane City Gauge",
+            height=2.45,
+            tendency="rising",
+            observed_at=observed,
+        ),
+        RiverHeight(
+            location="Jindalee",
+            height=1.1,
+            tendency=None,
+            observed_at=None,
+        ),
+        *(
+            RiverHeight(location=f"Gauge {i}", height=float(i) / 10)
+            for i in range(2, MAX_WARNING_RIVER_HEIGHTS + 5)
+        ),
+    )
+    links = (
+        "http://insecure.example.com/flood",
+        "javascript:alert(1)",
+        "https://bad host.example.com/path",
+        "https://[invalid/path",
+        "https://user:pass@example.com/secret",
+        "HTTPS://www.bom.gov.au/qld/flood/",
+        "https://www.bom.gov.au/qld/flood/",
+        *(
+            f"https://example.com/link-{i}"
+            for i in range(MAX_WARNING_REFERENCE_LINKS + 5)
+        ),
+    )
+    mock_client.get_warning.return_value = WarningDetails(
+        id=base_warning.id,
+        title=base_warning.title,
+        issued_at=base_warning.issued_at,
+        expires_at=base_warning.expires_at,
+        message="M" * (MAX_WARNING_MESSAGE_LENGTH + 250),
+        affected_areas="A" * (MAX_WARNING_MESSAGE_LENGTH + 250),
+        safety_advice="S" * (MAX_WARNING_MESSAGE_LENGTH + 250),
+        validity_period="Valid until tomorrow",
+        next_issue="Next update at 09:00",
+        reference_links=links,
+        river_heights=river_heights,
+    )
+
+    await setup_integration(hass, mock_config_entry)
+    state = hass.states.get("sensor.brisbane_warnings")
+    assert state is not None
+    warning = state.attributes["warnings"][0]
+
+    assert len(warning["message"]) == MAX_WARNING_MESSAGE_LENGTH
+    assert len(warning["affected_areas"]) == MAX_WARNING_MESSAGE_LENGTH
+    assert len(warning["safety_advice"]) == MAX_WARNING_MESSAGE_LENGTH
+    assert warning["validity_period"] == "Valid until tomorrow"
+    assert warning["next_issue"] == "Next update at 09:00"
+
+    assert len(warning["reference_links"]) == MAX_WARNING_REFERENCE_LINKS
+    assert all(url.startswith("https://") for url in warning["reference_links"])
+    assert warning["reference_links"][0] == "https://www.bom.gov.au/qld/flood/"
+    assert warning["reference_links"][1] == "https://example.com/link-0"
+
+    assert len(warning["river_heights"]) == MAX_WARNING_RIVER_HEIGHTS
+    assert warning["river_heights"][0] == {
+        "location": "Brisbane City Gauge",
+        "height": 2.45,
+        "tendency": "rising",
+        "observed_at": "2026-12-15T23:30:00+00:00",
+    }
+    assert warning["river_heights"][1] == {
+        "location": "Jindalee",
+        "height": 1.1,
+        "tendency": None,
+        "observed_at": None,
+    }
+
+
+async def test_warning_item_length_bounds_and_blank_river_locations(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Reference links > 2048 chars are dropped and river locations are bounded/non-blank."""
+    base_warning = mock_client.get_warnings.return_value[0]
+    prefix = "https://example.com/"
+    exact_link = prefix + "a" * (MAX_WARNING_LINK_LENGTH - len(prefix))
+    overlong_link = prefix + "b" * (MAX_WARNING_LINK_LENGTH - len(prefix) + 1)
+    assert len(exact_link) == MAX_WARNING_LINK_LENGTH
+    assert len(overlong_link) == MAX_WARNING_LINK_LENGTH + 1
+
+    long_location = "  " + ("L" * (MAX_WARNING_LOCATION_LENGTH + 40)) + "  "
+    mock_client.get_warning.return_value = WarningDetails(
+        id=base_warning.id,
+        title=base_warning.title,
+        issued_at=base_warning.issued_at,
+        expires_at=base_warning.expires_at,
+        reference_links=(overlong_link, exact_link),
+        river_heights=(
+            RiverHeight(location="   \t\n  ", height=1.0),
+            RiverHeight(location="", height=2.0),
+            RiverHeight(location=long_location, height=3.5, tendency="rising"),
+            RiverHeight(location="  Brisbane City  ", height=1.25),
+        ),
+    )
+
+    await setup_integration(hass, mock_config_entry)
+    state = hass.states.get("sensor.brisbane_warnings")
+    assert state is not None
+    warning = state.attributes["warnings"][0]
+
+    assert warning["reference_links"] == [exact_link]
+    assert warning["river_heights"] == [
+        {
+            "location": "L" * MAX_WARNING_LOCATION_LENGTH,
+            "height": 3.5,
+            "tendency": "rising",
+            "observed_at": None,
+        },
+        {
+            "location": "Brisbane City",
+            "height": 1.25,
+            "tendency": None,
+            "observed_at": None,
+        },
+    ]
+
+
+async def test_warning_without_details_exposes_empty_structured_fields(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """When detail fetch fails, structured fields default to None / empty lists."""
+    mock_client.get_warning.side_effect = BomConnectionError("down")
+    await setup_integration(hass, mock_config_entry)
+    state = hass.states.get("sensor.brisbane_warnings")
+    assert state is not None
+    assert state.state == "1"
+    warning = state.attributes["warnings"][0]
+    assert warning["message"] is None
+    assert warning["affected_areas"] is None
+    assert warning["safety_advice"] is None
+    assert warning["validity_period"] is None
+    assert warning["next_issue"] is None
+    assert warning["reference_links"] == []
+    assert warning["river_heights"] == []

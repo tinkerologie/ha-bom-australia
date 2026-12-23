@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 import re
 from typing import TYPE_CHECKING, Any, override
+from urllib.parse import urlsplit
 
 from bom_weather_api import (
     DailyForecast,
     DailyForecastDay,
     NowForecast,
     Observation,
+    RiverHeight,
     WeatherWarning,
 )
 
@@ -41,7 +43,11 @@ from .const import (
     CONF_FORECAST_DAYS,
     DEFAULT_FORECAST_DAYS,
     MAX_STATE_LENGTH,
+    MAX_WARNING_LINK_LENGTH,
+    MAX_WARNING_LOCATION_LENGTH,
     MAX_WARNING_MESSAGE_LENGTH,
+    MAX_WARNING_REFERENCE_LINKS,
+    MAX_WARNING_RIVER_HEIGHTS,
 )
 from .coordinator import (
     BomConfigEntry,
@@ -66,6 +72,58 @@ def _truncate(value: str | None) -> str | None:
     if value is None or len(value) <= MAX_STATE_LENGTH:
         return value
     return value[: MAX_STATE_LENGTH - 1] + "…"
+
+
+def _bound_warning_text(value: str | None) -> str | None:
+    return (value or "")[:MAX_WARNING_MESSAGE_LENGTH] or None
+
+
+def _safe_reference_links(urls: Sequence[str]) -> list[str]:
+    """Return up to MAX_WARNING_REFERENCE_LINKS deduplicated HTTPS URLs."""
+    links: dict[str, None] = {}
+    for url in urls:
+        if len(links) >= MAX_WARNING_REFERENCE_LINKS:
+            break
+        if (
+            not url
+            or len(url) > MAX_WARNING_LINK_LENGTH
+            or "\\" in url
+            or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url)
+        ):
+            continue
+        try:
+            parsed = urlsplit(url)
+            _ = parsed.port
+        except ValueError:
+            continue
+        if (
+            parsed.scheme.lower() == "https"
+            and parsed.hostname is not None
+            and parsed.username is None
+            and parsed.password is None
+        ):
+            links[f"https{url[5:]}"] = None
+    return list(links)
+
+
+def _serialize_river_heights(rows: Sequence[RiverHeight]) -> list[dict[str, Any]]:
+    """Serialize up to MAX_WARNING_RIVER_HEIGHTS flood river-height rows."""
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        if len(result) >= MAX_WARNING_RIVER_HEIGHTS:
+            break
+        location = row.location.strip()[:MAX_WARNING_LOCATION_LENGTH]
+        if not location:
+            continue
+        result.append(
+            {
+                "location": location,
+                "height": row.height,
+                "tendency": row.tendency,
+                "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+            }
+        )
+    return result
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -599,8 +657,10 @@ class BomWarningsSensor(BomEntity, SensorEntity):
     @property
     @override
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {
-            "warnings": [
+        items: list[dict[str, Any]] = []
+        for warning in self.coordinator.data:
+            details = warning.details
+            items.append(
                 {
                     "id": warning.id,
                     "type": warning.type,
@@ -614,9 +674,25 @@ class BomWarningsSensor(BomEntity, SensorEntity):
                     "expires": warning.expires_at.isoformat()
                     if warning.expires_at
                     else None,
-                    "message": (warning.message or "")[:MAX_WARNING_MESSAGE_LENGTH]
-                    or None,
+                    "message": _bound_warning_text(warning.message),
+                    "affected_areas": _bound_warning_text(details.affected_areas)
+                    if details
+                    else None,
+                    "safety_advice": _bound_warning_text(details.safety_advice)
+                    if details
+                    else None,
+                    "validity_period": _bound_warning_text(details.validity_period)
+                    if details
+                    else None,
+                    "next_issue": _bound_warning_text(details.next_issue)
+                    if details
+                    else None,
+                    "reference_links": _safe_reference_links(details.reference_links)
+                    if details
+                    else [],
+                    "river_heights": _serialize_river_heights(details.river_heights)
+                    if details
+                    else [],
                 }
-                for warning in self.coordinator.data
-            ]
-        }
+            )
+        return {"warnings": items}

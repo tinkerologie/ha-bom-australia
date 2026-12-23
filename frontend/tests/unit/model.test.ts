@@ -10,6 +10,7 @@ import {
   todayState,
   weatherEntityId,
 } from "../../src/ha/entities";
+import { safeHttpsUrl } from "../../src/ha/format";
 import {
   conditionIcon,
   fireDangerTone,
@@ -102,10 +103,33 @@ describe("weather model", () => {
     expect(fireDangerTone("No rating")).toBe("grey");
   });
 
-  it("chooses warning icons and tones", () => {
-    expect(warningIcon("flood_warning")).toBe("mdi:home-flood");
-    expect(warningIcon("severe_thunderstorm_warning")).toBe("mdi:weather-lightning-rainy");
+  it.each([
+    ["bushwalkers_weather_alert", "mdi:hiking"],
+    ["coastal_hazard_warning", "mdi:waves"],
+    ["fire_weather_warning", "mdi:fire-alert"],
+    ["flood_warning", "mdi:home-flood"],
+    ["flood_watch", "mdi:home-flood"],
+    ["frost_warning", "mdi:snowflake-alert"],
+    ["hazardous_surf_warning", "mdi:waves"],
+    ["heatwave_warning", "mdi:thermometer-alert"],
+    ["marine_wind_warning", "mdi:weather-windy"],
+    ["ocean_wind_warning", "mdi:weather-windy"],
+    ["road_weather_alert", "mdi:road-variant"],
+    ["severe_thunderstorm_warning", "mdi:weather-lightning-rainy"],
+    ["severe_weather_warning", "mdi:weather-pouring"],
+    ["sheep_graziers_warning", "mdi:snowflake-alert"],
+    ["tropical_cyclone_warning", "mdi:weather-hurricane"],
+    ["tsunami_warning", "mdi:waves"],
+  ] as const)("maps official BoM Warning Family %s to %s", (family, icon) => {
+    expect(warningIcon(family)).toBe(icon);
+  });
+
+  it("handles unknown, prototype-key, and fallback warning types and tones", () => {
     expect(warningIcon("something_new")).toBe("mdi:alert-outline");
+    expect(warningIcon(undefined)).toBe("mdi:alert-outline");
+    expect(warningIcon("toString")).toBe("mdi:alert-outline");
+    expect(warningIcon("constructor")).toBe("mdi:alert-outline");
+    expect(warningIcon("dust_storm")).toBe("mdi:weather-hazy");
     expect(warningTone("major")).toBe("red");
     expect(warningTone("minor")).toBe("amber");
   });
@@ -122,5 +146,45 @@ describe("weather model", () => {
     expect(rangeBar(20, 30, 10, 30)).toEqual({ start: 50, width: 50 });
     expect(rangeBar(15, 15, 10, 30)?.width).toBe(2);
     expect(rangeBar(10, undefined, 10, 30)).toBeUndefined();
+  });
+});
+
+describe("safeHttpsUrl", () => {
+  it("accepts and normalizes strict https URLs up to 2048 characters", () => {
+    expect(safeHttpsUrl("https://www.bom.gov.au/qld/flood/")).toBe("https://www.bom.gov.au/qld/flood/");
+    expect(safeHttpsUrl("  HTTPS://WWW.BOM.GOV.AU/qld/flood/  ")).toBe("https://www.bom.gov.au/qld/flood/");
+
+    const prefix = "https://example.com/";
+    const exact = prefix + "a".repeat(2048 - prefix.length);
+    expect(exact.length).toBe(2048);
+    expect(safeHttpsUrl(exact)).toBe(exact);
+  });
+
+  it("rejects non-https schemes, userinfo, control chars, backslashes, and overlong URLs", () => {
+    const prefix = "https://example.com/";
+    const overlong = prefix + "b".repeat(2049 - prefix.length);
+    expect(overlong.length).toBe(2049);
+
+    for (const bad of [
+      undefined,
+      null,
+      42,
+      "",
+      "   ",
+      "http://www.bom.gov.au/",
+      "javascript:alert(1)",
+      "data:text/html,<h1>xss</h1>",
+      "ftp://ftp.bom.gov.au/anon/",
+      "https://user:pass@example.com/",
+      "https://user@example.com/",
+      "https://example.com/has space",
+      "https://example.com/ctrl\u0007char",
+      "https://example.com/del\u007fchar",
+      "https://example.com/back\\slash",
+      "not a url",
+      overlong,
+    ]) {
+      expect(safeHttpsUrl(bad), String(bad)).toBeUndefined();
+    }
   });
 });

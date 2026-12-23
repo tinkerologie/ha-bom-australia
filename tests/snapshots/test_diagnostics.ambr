@@ -320,6 +320,42 @@
     'open_meteo': None,
     'warnings': list([
       dict({
+        'details': dict({
+          'affected_areas': 'Severe heatwave warning for: Peninsula, Gulf Country, Channel Country, Darling Downs and Granite Belt and Southeast Coast',
+          'expires_at': HAFakeDatetime(2026, 12, 16, 10, 10, 21, tzinfo=datetime.timezone.utc),
+          'id': 'IDQ21013',
+          'images': tuple(
+          ),
+          'issued_at': HAFakeDatetime(2026, 12, 15, 4, 10, 21, tzinfo=datetime.timezone.utc),
+          'message': '''
+            Maximum temperatures in the mid thirties to low forties, decreasing to low to mid thirties in the southeast. Overnight minimum temperatures in the low to mid twenties, increasing to mid to high twenties in the southwest.
+            
+            Severe heatwave conditions have peaked over the south and west and are expected to ease later this week.
+            
+            Severe heatwave conditions are intensifying over the Peninsula and northern parts, peaking towards the end of the week, with isolated pockets of extreme heatwave conditions developing.
+            
+            Severe heatwave conditions have eased below warning threshold over the Central West, however, low intensity heatwave conditions remain. Locations likely to be impacted include Brisbane Metropolitan Area, Aurukun, Birdsville, Beaudesert, Goondiwindi, Gold Coast, Ipswich, Kowanyama, Thursday Island and Weipa.
+          ''',
+          'next_issue': 'The next heatwave warning will be issued by 3:00pm EST on Wednesday 16 December 2026',
+          'reference_links': tuple(
+            'https://www.qld.gov.au/health/staying-healthy/environmental/heatsafe',
+          ),
+          'river_heights': tuple(
+          ),
+          'safety_advice': '''
+            Severe heatwaves can be dangerous for many people, especially older people, babies, children, pregnant and breastfeeding women, people with medical conditions and people who are unwell.
+            
+            Seek a place to keep cool, such as your home, a library, community centre or shopping centre.
+            
+            Close your windows and draw blinds, curtains or awnings early in the day to keep the heat out of your home.
+            
+            If available, use fans or air-conditioners to keep cool.
+            
+            For further safety information before, during and after heatwaves, visit https://www.qld.gov.au/health/staying-healthy/environmental/heatsafe
+          ''',
+          'title': 'Heatwave warning',
+          'validity_period': 'Valid for Tuesday 15 December 2026 to Friday 18 December 2026',
+        }),
         'expires_at': HAFakeDatetime(2026, 12, 16, 10, 10, 21, tzinfo=datetime.timezone.utc),
         'group_type': 'major',
         'id': 'IDQ21013',
@@ -334,7 +370,7 @@
           Severe heatwave conditions have eased below warning threshold over the Central West, however, low intensity heatwave conditions remain. Locations likely to be impacted include Brisbane Metropolitan Area, Aurukun, Birdsville, Beaudesert, Goondiwindi, Gold Coast, Ipswich, Kowanyama, Thursday Island and Weipa.
         ''',
         'phase': 'alert',
-        'short_title': None,
+        'short_title': 'Heatwave Warning',
         'state': 'QLD',
         'title': 'Heatwave warning',
         'type': 'heatwave_warning',

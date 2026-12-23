@@ -70,6 +70,12 @@ CURRENT_HOUR_TOLERANCE: Final = timedelta(minutes=90)
 # Home Assistant state values are limited to 255 characters.
 MAX_STATE_LENGTH: Final = 255
 MAX_WARNING_MESSAGE_LENGTH: Final = 4000
+MAX_WARNING_LINK_LENGTH: Final = 2048
+MAX_WARNING_LOCATION_LENGTH: Final = 256
+MAX_WARNING_REFERENCE_LINKS: Final = 20
+MAX_WARNING_RIVER_HEIGHTS: Final = 50
+WARNING_DETAIL_FAILURE_COOLDOWN: Final = timedelta(minutes=15)
+WARNING_DETAIL_MAX_COOLDOWN: Final = 6 * 60 * 60
 
 ISSUE_STATION_UNAVAILABLE: Final = "station_unavailable"
 
@@ -82,10 +88,10 @@ CONDITION_MAP: Final[dict[str, str]] = {
     "mostly_sunny": ATTR_CONDITION_PARTLYCLOUDY,
     "partly_cloudy": ATTR_CONDITION_PARTLYCLOUDY,
     "cloudy": ATTR_CONDITION_CLOUDY,
-    "hazy": ATTR_CONDITION_FOG,
-    "haze": ATTR_CONDITION_FOG,
-    "dusty": ATTR_CONDITION_FOG,
-    "dust": ATTR_CONDITION_FOG,
+    "hazy": ATTR_CONDITION_CLOUDY,
+    "haze": ATTR_CONDITION_CLOUDY,
+    "dusty": ATTR_CONDITION_CLOUDY,
+    "dust": ATTR_CONDITION_CLOUDY,
     "fog": ATTR_CONDITION_FOG,
     "frost": ATTR_CONDITION_SNOWY,
     "snow": ATTR_CONDITION_SNOWY,

@@ -104,17 +104,44 @@ export function fireDangerTone(rating: string | undefined): Tone {
   }
 }
 
-/** Warning icon by BoM warning type (e.g. `flood_warning`, `severe_thunderstorm_warning`). */
+/** Explicit icons for all 16 official BoM Warning Families. */
+const WARNING_ICONS: ReadonlyMap<string, string> = new Map([
+  ["bushwalkers_weather_alert", "mdi:hiking"],
+  ["coastal_hazard_warning", "mdi:waves"],
+  ["fire_weather_warning", "mdi:fire-alert"],
+  ["flood_warning", "mdi:home-flood"],
+  ["flood_watch", "mdi:home-flood"],
+  ["frost_warning", "mdi:snowflake-alert"],
+  ["hazardous_surf_warning", "mdi:waves"],
+  ["heatwave_warning", "mdi:thermometer-alert"],
+  ["marine_wind_warning", "mdi:weather-windy"],
+  ["ocean_wind_warning", "mdi:weather-windy"],
+  ["road_weather_alert", "mdi:road-variant"],
+  ["severe_thunderstorm_warning", "mdi:weather-lightning-rainy"],
+  ["severe_weather_warning", "mdi:weather-pouring"],
+  ["sheep_graziers_warning", "mdi:snowflake-alert"],
+  ["tropical_cyclone_warning", "mdi:weather-hurricane"],
+  ["tsunami_warning", "mdi:waves"],
+]);
+
+/** Warning icon by BoM Warning Family (e.g. `flood_warning`, `severe_thunderstorm_warning`). */
 export function warningIcon(type: string | undefined): string {
-  const value = type ?? "";
+  const value = type?.trim().toLowerCase() ?? "";
+  const explicit = WARNING_ICONS.get(value);
+  if (explicit) return explicit;
   if (value.includes("flood")) return "mdi:home-flood";
   if (value.includes("thunderstorm")) return "mdi:weather-lightning-rainy";
   if (value.includes("fire")) return "mdi:fire-alert";
   if (value.includes("heat")) return "mdi:thermometer-alert";
   if (value.includes("cyclone")) return "mdi:weather-hurricane";
   if (value.includes("wind") || value.includes("gale")) return "mdi:weather-windy";
-  if (value.includes("marine") || value.includes("surf") || value.includes("tsunami")) return "mdi:waves";
+  if (value.includes("marine") || value.includes("coastal") || value.includes("surf") || value.includes("tsunami")) {
+    return "mdi:waves";
+  }
   if (value.includes("frost") || value.includes("sheep")) return "mdi:snowflake-alert";
+  if (value.includes("bushwalk")) return "mdi:hiking";
+  if (value.includes("road")) return "mdi:road-variant";
+  if (value.includes("severe_weather")) return "mdi:weather-pouring";
   if (value.includes("dust") || value.includes("smoke")) return "mdi:weather-hazy";
   return "mdi:alert-outline";
 }

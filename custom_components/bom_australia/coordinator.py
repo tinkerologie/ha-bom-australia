@@ -8,6 +8,7 @@ import contextlib
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 import logging
+import time
 from typing import TYPE_CHECKING, Any, override
 
 from bom_weather_api import (
@@ -15,6 +16,7 @@ from bom_weather_api import (
     BomError,
     BomNotFoundError,
     BomRateLimitError,
+    BomResponseError,
     Coordinate,
     DailyForecast,
     ForecastLocation,
@@ -56,6 +58,8 @@ from .const import (
     OPEN_METEO_FORECAST_DAYS,
     OPEN_METEO_INTERVAL,
     OPEN_METEO_MODEL,
+    WARNING_DETAIL_FAILURE_COOLDOWN,
+    WARNING_DETAIL_MAX_COOLDOWN,
     WARNINGS_INTERVAL,
 )
 
@@ -328,6 +332,15 @@ class BomHourlyForecastCoordinator(BomCoordinator[HourlyForecast]):
         return await self.client.get_hourly_forecast(self.location.coordinate)
 
 
+def _details_match_revision(warning: WeatherWarning, details: WarningDetails) -> bool:
+    """Return whether fetched warning details match the list item's revision."""
+    return (
+        warning.issued_at is None
+        or details.issued_at is None
+        or details.issued_at == warning.issued_at
+    )
+
+
 class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
     """Current warnings for the location."""
 
@@ -342,15 +355,25 @@ class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
     ) -> None:
         """Initialise the coordinator."""
         super().__init__(hass, config_entry, client, location, WARNINGS_INTERVAL)
-        self._messages: dict[tuple[str, datetime | None], str | None] = {}
+        self._details: dict[tuple[str, datetime | None], WarningDetails | None] = {}
+        self._failed_until: dict[tuple[str, datetime | None], float] = {}
 
     @override
     async def _fetch(self) -> list[WeatherWarning]:
         warnings = await self.client.get_warnings(self.location.coordinate)
-        # Fetch the full text only once per warning issue, with bounded
-        # concurrency so severe weather outbreaks do not burst requests.
-        keys = {warning.id: (warning.id, warning.issued_at) for warning in warnings}
-        missing = [w for w in warnings if keys[w.id] not in self._messages]
+        # Fetch structured details only once per warning revision, with bounded
+        # concurrency and per-revision failure cooldowns.
+        now = time.monotonic()
+        seen_missing: set[tuple[str, datetime | None]] = set()
+        missing: list[WeatherWarning] = []
+        for warning in warnings:
+            key = (warning.id, warning.issued_at)
+            if key in self._details or key in seen_missing:
+                continue
+            if (until := self._failed_until.get(key)) is not None and now < until:
+                continue
+            seen_missing.add(key)
+            missing.append(warning)
         if missing:
             semaphore = asyncio.Semaphore(MAX_CONCURRENT_WARNING_FETCHES)
 
@@ -362,23 +385,68 @@ class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
                 *(_fetch_detail(warning.id) for warning in missing),
                 return_exceptions=True,
             )
+            finished_at = time.monotonic()
+            default_cooldown = WARNING_DETAIL_FAILURE_COOLDOWN.total_seconds()
             for warning, result in zip(missing, results, strict=True):
+                key = (warning.id, warning.issued_at)
                 if isinstance(result, WarningDetails):
-                    self._messages[keys[warning.id]] = result.message
+                    if _details_match_revision(warning, result):
+                        self._details[key] = result
+                        self._failed_until.pop(key, None)
+                    else:
+                        _LOGGER.debug(
+                            "Skipping stale warning details for %s (list=%s, detail=%s)",
+                            warning.id,
+                            warning.issued_at,
+                            result.issued_at,
+                        )
+                        self._failed_until[key] = finished_at + default_cooldown
                 elif isinstance(result, ValueError):
                     _LOGGER.debug(
                         "Skipping warning detail fetch for non-standard ID %r: %s",
                         warning.id,
                         result,
                     )
-                    self._messages[keys[warning.id]] = None
-                elif not isinstance(result, BomError):
+                    self._details[key] = None
+                    self._failed_until.pop(key, None)
+                elif isinstance(result, BomError):
+                    cooldown = default_cooldown
+                    if (
+                        isinstance(result, BomResponseError)
+                        and result.retry_after is not None
+                    ):
+                        cooldown = max(
+                            cooldown,
+                            min(
+                                float(result.retry_after),
+                                WARNING_DETAIL_MAX_COOLDOWN,
+                            ),
+                        )
+                    _LOGGER.debug(
+                        "Deferring warning detail fetch for %s for %.0fs: %s",
+                        warning.id,
+                        cooldown,
+                        result,
+                    )
+                    self._failed_until[key] = finished_at + cooldown
+                else:
                     raise result
-        current = set(keys.values())
-        self._messages = {k: v for k, v in self._messages.items() if k in current}
+        current = {(warning.id, warning.issued_at) for warning in warnings}
+        self._details = {k: v for k, v in self._details.items() if k in current}
+        prune_now = time.monotonic()
+        self._failed_until = {
+            k: until
+            for k, until in self._failed_until.items()
+            if k in current and until > prune_now
+        }
         return [
-            replace(warning, message=self._messages.get(keys[warning.id]))
+            replace(
+                warning,
+                message=details.message if details is not None else None,
+                details=details,
+            )
             for warning in warnings
+            for details in (self._details.get((warning.id, warning.issued_at)),)
         ]
 
 
