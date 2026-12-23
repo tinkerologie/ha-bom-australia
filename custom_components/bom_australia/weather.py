@@ -104,6 +104,7 @@ def open_meteo_hourly(hour: OpenMeteoHour) -> Forecast:
             hour.weather_code,
             is_night=None if hour.is_day is None else not hour.is_day,
         ),
+        is_daytime=hour.is_day,
         native_temperature=hour.temperature,
         native_apparent_temperature=hour.apparent_temperature,
         native_dew_point=hour.dew_point,
@@ -342,6 +343,7 @@ class BomWeather(
             Forecast(
                 datetime=hour.time.isoformat(),
                 condition=map_condition(hour.icon_descriptor, is_night=hour.is_night),
+                is_daytime=None if hour.is_night is None else not hour.is_night,
                 native_temperature=hour.temperature,
                 native_apparent_temperature=hour.apparent_temperature,
                 native_dew_point=hour.dew_point,
