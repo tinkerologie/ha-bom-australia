@@ -590,16 +590,16 @@ wheels = [
 
 [[package]]
 name = "bom-weather-api"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aioftp" },
     { name = "aiohttp" },
     { name = "defusedxml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/2b/e1293862fa803915a4c0c33ef7928ee864b237c1d755f7560d64ec747cb9/bom_weather_api-0.4.0.tar.gz", hash = "sha256:b2b95b5e19cff1809fe973ea0793cfb3b0ba62cadbcc763f70db885ab569f630", size = 74098, upload-time = "2026-12-23T02:01:33.762Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/89/8e366655354a04914b27ee87daaa8d9c132cc0cc60d821542fe67d8d0056/bom_weather_api-0.5.0.tar.gz", hash = "sha256:80060de00b45049dff43980f36c3604d4f24325de3563c9fee71be5b57194aa0", size = 75204, upload-time = "2026-12-28T01:25:11.598Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/23/4a/13e5fc1d46c5fa97a44772d42b8e05461b06cbf037f3d1483c6807ee00ba/bom_weather_api-0.4.0-py3-none-any.whl", hash = "sha256:0e7ff93972401137cc0594db72024a956ca72ca027eb53a34705d63ee35183b6", size = 36605, upload-time = "2026-12-23T02:01:32.473Z" },
+    { url = "https://files.pythonhosted.org/packages/39/c6/94e6afa66a22758a3361b69692ceb9eedca067f4d7f0605ada13b31576ca/bom_weather_api-0.5.0-py3-none-any.whl", hash = "sha256:cdb495ee6e89ba0db73ca94c2c338b18ca0a3419396ad5529c351b75b61db4ba", size = 37034, upload-time = "2026-12-28T01:25:10.467Z" },
 ]
 
 [[package]]
@@ -1216,7 +1216,7 @@ test = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "bom-weather-api", specifier = "==0.4.0" },
+    { name = "bom-weather-api", specifier = "==0.5.0" },
     { name = "mypy", specifier = "==2.5.0" },
     { name = "open-meteo", specifier = "==1.0.1" },
     { name = "pre-commit", specifier = "==4.7.0" },
@@ -1225,7 +1225,7 @@ dev = [
     { name = "ruff", specifier = "==0.17.8" },
 ]
 test = [
-    { name = "bom-weather-api", specifier = "==0.4.0" },
+    { name = "bom-weather-api", specifier = "==0.5.0" },
     { name = "open-meteo", specifier = "==1.0.1" },
     { name = "pytest-cov", specifier = "==7.1.0" },
     { name = "pytest-homeassistant", specifier = "==2026.12.2" },

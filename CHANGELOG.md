@@ -6,6 +6,29 @@ project uses Home Assistant style versions (`YYYY.M.PATCH`).
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-28
+
+### Added
+
+- Exposed BoM's original warning `type_code` (such as `"WCH"` or legacy `"STW"`)
+  and HTTPS-validated, bounded Warning Graphic `images` metadata (`id`, `url`,
+  `content_type`) on each item in the warnings sensor's unrecorded `warnings`
+  attribute.
+- Added `"country": "AU"` metadata to `hacs.json`.
+
+### Changed
+
+- Updated `bom-weather-api` to `0.5.0` (preserving raw warning `type_code`,
+  capping FTP downloads at 16 MiB, and bounding DBF location parsing by file
+  size).
+- `BomDailyForecastCoordinator` now retains recently fetched optional Forecast
+  Extras (UV, sunrise/sunset, and extended text — excluding fire danger) in
+  atomic source groups for up to 1 hour (non-extending TTL) when transient API
+  errors or partial responses omit them.
+- Set `always_update = False` on `BomDailyForecastCoordinator` and
+  `BomWarningsCoordinator` to suppress redundant Home Assistant state writes on
+  unchanged polls.
+
 ## [2026.12.2] - 2026-12-23
 
 Adds rich structured BoM weather warning details (including Flood River Heights
