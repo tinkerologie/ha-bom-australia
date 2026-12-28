@@ -15,6 +15,7 @@ from bom_weather_api import (
     NowForecast,
     Observation,
     RiverHeight,
+    WarningImage,
     WeatherWarning,
 )
 
@@ -43,6 +44,8 @@ from .const import (
     CONF_FORECAST_DAYS,
     DEFAULT_FORECAST_DAYS,
     MAX_STATE_LENGTH,
+    MAX_WARNING_IMAGE_FIELD_LENGTH,
+    MAX_WARNING_IMAGES,
     MAX_WARNING_LINK_LENGTH,
     MAX_WARNING_LOCATION_LENGTH,
     MAX_WARNING_MESSAGE_LENGTH,
@@ -78,32 +81,67 @@ def _bound_warning_text(value: str | None) -> str | None:
     return (value or "")[:MAX_WARNING_MESSAGE_LENGTH] or None
 
 
+def _safe_https_url(url: str) -> str | None:
+    """Return a normalised HTTPS URL, or None if invalid or unsafe."""
+    if (
+        not url
+        or len(url) > MAX_WARNING_LINK_LENGTH
+        or "\\" in url
+        or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url)
+    ):
+        return None
+    try:
+        parsed = urlsplit(url)
+        _ = parsed.port
+    except ValueError:
+        return None
+    if (
+        parsed.scheme.lower() == "https"
+        and parsed.hostname is not None
+        and parsed.username is None
+        and parsed.password is None
+    ):
+        return f"https{url[5:]}"
+    return None
+
+
 def _safe_reference_links(urls: Sequence[str]) -> list[str]:
     """Return up to MAX_WARNING_REFERENCE_LINKS deduplicated HTTPS URLs."""
     links: dict[str, None] = {}
     for url in urls:
         if len(links) >= MAX_WARNING_REFERENCE_LINKS:
             break
-        if (
-            not url
-            or len(url) > MAX_WARNING_LINK_LENGTH
-            or "\\" in url
-            or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url)
-        ):
-            continue
-        try:
-            parsed = urlsplit(url)
-            _ = parsed.port
-        except ValueError:
-            continue
-        if (
-            parsed.scheme.lower() == "https"
-            and parsed.hostname is not None
-            and parsed.username is None
-            and parsed.password is None
-        ):
-            links[f"https{url[5:]}"] = None
+        if (safe := _safe_https_url(url)) is not None:
+            links[safe] = None
     return list(links)
+
+
+def _serialize_warning_images(
+    images: Sequence[WarningImage],
+) -> list[dict[str, str | None]]:
+    """Serialize up to MAX_WARNING_IMAGES HTTPS-validated warning graphics."""
+    result: list[dict[str, str | None]] = []
+    seen_ids: set[str] = set()
+    for image in images:
+        if len(result) >= MAX_WARNING_IMAGES:
+            break
+        image_id = image.id.strip()[:MAX_WARNING_IMAGE_FIELD_LENGTH]
+        if not image_id or image_id in seen_ids:
+            continue
+        if (safe_url := _safe_https_url(image.url)) is None:
+            continue
+        seen_ids.add(image_id)
+        content_type = image.content_type.strip()[:MAX_WARNING_IMAGE_FIELD_LENGTH] or (
+            None
+        )
+        result.append(
+            {
+                "id": image_id,
+                "url": safe_url,
+                "content_type": content_type,
+            }
+        )
+    return result
 
 
 def _serialize_river_heights(rows: Sequence[RiverHeight]) -> list[dict[str, Any]]:
@@ -664,6 +702,7 @@ class BomWarningsSensor(BomEntity, SensorEntity):
                 {
                     "id": warning.id,
                     "type": warning.type,
+                    "type_code": warning.type_code,
                     "title": warning.title,
                     "short_title": warning.short_title,
                     "phase": warning.phase,
@@ -691,6 +730,9 @@ class BomWarningsSensor(BomEntity, SensorEntity):
                     if details
                     else [],
                     "river_heights": _serialize_river_heights(details.river_heights)
+                    if details
+                    else [],
+                    "images": _serialize_warning_images(details.images)
                     if details
                     else [],
                 }

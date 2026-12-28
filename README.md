@@ -27,10 +27,10 @@ For each forecast town you add:
   - disabled by default: UV category and sun-protection times, sunrise/sunset, icon descriptor, and min/max rain amounts
 - **Now and later** sensors (disabled by default; retained for existing setups, currently unknown because BoM's API no longer provides this summary).
 - A **warnings** sensor: the number of current BoM warnings for the location,
-  with each warning's title, type, phase, issue/expiry times, full message and
-  structured details (affected areas, safety advice, validity period, next
-  issue, HTTPS reference links and Flood River Heights) in its `warnings`
-  attribute.
+  with each warning's title, type, original BoM `type_code`, phase,
+  issue/expiry times, full message and structured details (affected areas,
+  safety advice, validity period, next issue, HTTPS reference links, Flood
+  River Heights and Warning Graphic metadata) in its `warnings` attribute.
 
 ## Data sources
 

@@ -17,7 +17,11 @@ from bom_weather_api import (
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.bom_australia.const import DOMAIN, WARNING_DETAIL_MAX_COOLDOWN
+from custom_components.bom_australia.const import (
+    DAILY_EXTRAS_CACHE_TTL,
+    DOMAIN,
+    WARNING_DETAIL_MAX_COOLDOWN,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -396,3 +400,192 @@ async def test_warning_message_unexpected_error(
     mock_client.get_warning.side_effect = RuntimeError("boom")
     await setup_integration(hass, mock_config_entry)
     assert not mock_config_entry.runtime_data.warnings.last_update_success
+
+
+async def test_daily_forecast_retains_extras_within_ttl_and_expires(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: Any,
+) -> None:
+    """Omitted daily Forecast Extras are retained for 1 hour without extending TTL."""
+    full_forecast = mock_client.get_daily_forecast.return_value
+    day0 = full_forecast.days[0]
+    assert day0.extended_text is not None
+    assert day0.uv_index is not None
+    assert day0.uv_start is not None
+    assert day0.sunrise is not None
+    assert day0.sunset is not None
+
+    # Ensure fire_danger is populated initially so we prove it is never carried forward.
+    day0_with_fire = replace(day0, fire_danger="Moderate")
+    mock_client.get_daily_forecast.return_value = replace(
+        full_forecast,
+        days=(day0_with_fire, *full_forecast.days[1:]),
+    )
+    await setup_integration(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.daily
+    assert coordinator.data.days[0].fire_danger == "Moderate"
+
+    # Transient outage drops all optional API extras.
+    stripped_day0 = replace(
+        day0_with_fire,
+        extended_text=None,
+        uv_index=None,
+        uv_category=None,
+        uv_start=None,
+        uv_end=None,
+        fire_danger=None,
+        sunrise=None,
+        sunset=None,
+    )
+    mock_client.get_daily_forecast.return_value = replace(
+        full_forecast,
+        days=(stripped_day0, *full_forecast.days[1:]),
+    )
+
+    # Within TTL (30m): UV, astro, and extended_text are retained; fire_danger is not.
+    freezer.tick(timedelta(minutes=30))
+    await coordinator.async_refresh()
+    retained = coordinator.data.days[0]
+    assert retained.extended_text == day0.extended_text
+    assert retained.uv_index == day0.uv_index
+    assert retained.uv_category == day0.uv_category
+    assert retained.uv_start == day0.uv_start
+    assert retained.uv_end == day0.uv_end
+    assert retained.sunrise == day0.sunrise
+    assert retained.sunset == day0.sunset
+    assert retained.fire_danger is None
+
+    # Still within original 1-hour TTL (50m total): retained, TTL not extended.
+    freezer.tick(timedelta(minutes=20))
+    await coordinator.async_refresh()
+    assert coordinator.data.days[0].extended_text == day0.extended_text
+    assert coordinator.data.days[0].uv_index == day0.uv_index
+    assert coordinator.data.days[0].sunrise == day0.sunrise
+
+    # Past original 1-hour TTL (65m total, only 15m since last carry-forward): expired.
+    freezer.tick(DAILY_EXTRAS_CACHE_TTL - timedelta(minutes=45))
+    await coordinator.async_refresh()
+    expired = coordinator.data.days[0]
+    assert expired.extended_text is None
+    assert expired.uv_index is None
+    assert expired.uv_category is None
+    assert expired.uv_start is None
+    assert expired.uv_end is None
+    assert expired.sunrise is None
+    assert expired.sunset is None
+
+
+async def test_daily_forecast_extras_group_atomicity_and_pruning(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: Any,
+) -> None:
+    """Partial group updates replace the whole group, and absent dates are pruned."""
+    full_forecast = mock_client.get_daily_forecast.return_value
+    day0, day1 = full_forecast.days[0], full_forecast.days[1]
+    assert day0.uv_start is not None
+    assert day0.uv_end is not None
+    assert day1.sunrise is not None
+
+    await setup_integration(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.daily
+
+    # Poll 2: day0 switches to Low UV (no sun-protection window), day1 drops out.
+    low_uv_day0 = replace(
+        day0,
+        uv_index=2,
+        uv_category="low",
+        uv_start=None,
+        uv_end=None,
+    )
+    mock_client.get_daily_forecast.return_value = replace(
+        full_forecast,
+        days=(low_uv_day0,),
+    )
+    freezer.tick(timedelta(minutes=10))
+    await coordinator.async_refresh()
+    updated = coordinator.data.days[0]
+    assert updated.uv_index == 2
+    assert updated.uv_category == "low"
+    assert updated.uv_start is None
+    assert updated.uv_end is None
+
+    # Poll 3: day1 returns without astro; because day1 was pruned, old sunrise is gone.
+    stripped_day1 = replace(day1, sunrise=None, sunset=None)
+    mock_client.get_daily_forecast.return_value = replace(
+        full_forecast,
+        days=(low_uv_day0, stripped_day1),
+    )
+    freezer.tick(timedelta(minutes=10))
+    await coordinator.async_refresh()
+    assert coordinator.data.days[1].sunrise is None
+    assert coordinator.data.days[1].sunset is None
+
+
+async def test_coordinator_always_update_suppresses_unchanged_writes(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Daily and warnings coordinators suppress unchanged updates; obs/hourly do not."""
+    await setup_integration(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+
+    assert runtime.daily.always_update is False
+    assert runtime.warnings.always_update is False
+    assert runtime.observation.always_update is True
+    assert runtime.hourly.always_update is True
+
+    daily_calls = 0
+    warnings_calls = 0
+    obs_calls = 0
+    hourly_calls = 0
+
+    def on_daily() -> None:
+        nonlocal daily_calls
+        daily_calls += 1
+
+    def on_warnings() -> None:
+        nonlocal warnings_calls
+        warnings_calls += 1
+
+    def on_obs() -> None:
+        nonlocal obs_calls
+        obs_calls += 1
+
+    def on_hourly() -> None:
+        nonlocal hourly_calls
+        hourly_calls += 1
+
+    runtime.daily.async_add_listener(on_daily)
+    runtime.warnings.async_add_listener(on_warnings)
+    runtime.observation.async_add_listener(on_obs)
+    runtime.hourly.async_add_listener(on_hourly)
+
+    # Unchanged polls suppress daily & warnings notifications, keep obs & hourly.
+    await runtime.daily.async_refresh()
+    await runtime.warnings.async_refresh()
+    await runtime.observation.async_refresh()
+    await runtime.hourly.async_refresh()
+    assert daily_calls == 0
+    assert warnings_calls == 0
+    assert obs_calls == 1
+    assert hourly_calls == 1
+
+    # Changed payloads notify daily & warnings listeners.
+    full_forecast = mock_client.get_daily_forecast.return_value
+    mock_client.get_daily_forecast.return_value = replace(
+        full_forecast,
+        days=(
+            replace(full_forecast.days[0], short_text="Changed."),
+            *full_forecast.days[1:],
+        ),
+    )
+    mock_client.get_warnings.return_value = []
+    await runtime.daily.async_refresh()
+    await runtime.warnings.async_refresh()
+    assert daily_calls == 1
+    assert warnings_calls == 1

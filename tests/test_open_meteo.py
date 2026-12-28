@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from dataclasses import replace
 from datetime import UTC, date, timedelta
 import itertools
 import json
@@ -442,6 +443,11 @@ async def test_failed_open_meteo_not_retried_by_subscribers(
     entity.async_subscribe_forecast("daily", received.append)
     calls = aioclient_mock.call_count
     # A new BoM daily forecast is pushed; the failing Open-Meteo is left alone.
+    daily = mock_client.get_daily_forecast.return_value
+    assert daily.issued_at is not None
+    mock_client.get_daily_forecast.return_value = replace(
+        daily, issued_at=daily.issued_at + timedelta(minutes=30)
+    )
     await open_meteo_entry.runtime_data.daily.async_refresh()
     await hass.async_block_till_done()
     assert len(received[-1]) == 7

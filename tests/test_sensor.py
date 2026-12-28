@@ -6,7 +6,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
-from bom_weather_api import BomConnectionError, RiverHeight, WarningDetails
+from bom_weather_api import (
+    BomConnectionError,
+    RiverHeight,
+    WarningDetails,
+    WarningImage,
+)
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
@@ -14,6 +19,7 @@ from syrupy.filters import props
 
 from custom_components.bom_australia.const import (
     CONF_FORECAST_DAYS,
+    MAX_WARNING_IMAGES,
     MAX_WARNING_LINK_LENGTH,
     MAX_WARNING_LOCATION_LENGTH,
     MAX_WARNING_MESSAGE_LENGTH,
@@ -174,6 +180,7 @@ async def test_warning_attributes(
     items = state.attributes["warnings"]
     assert len(items) == 1
     warning = items[0]
+    assert warning["type_code"] == "WHW"
     assert warning["group_type"] == group_type
     assert warning["short_title"] == "Heatwave Warning"
     assert warning["message"]
@@ -194,6 +201,7 @@ async def test_warning_attributes(
         "https://www.qld.gov.au/health/staying-healthy/environmental/heatsafe"
     ]
     assert warning["river_heights"] == []
+    assert warning["images"] == []
 
 
 async def test_warning_structured_details_and_caps(
@@ -235,6 +243,40 @@ async def test_warning_structured_details_and_caps(
             for i in range(MAX_WARNING_REFERENCE_LINKS + 5)
         ),
     )
+    images = (
+        WarningImage(
+            id="   ",
+            url="https://api.bom.gov.au/apikey/v1/products/IDQ00001",
+        ),
+        WarningImage(
+            id="IDQ00002",
+            url="http://api.bom.gov.au/apikey/v1/products/IDQ00002",
+        ),
+        WarningImage(
+            id="IDQ00003",
+            url="https://user:pass@api.bom.gov.au/apikey/v1/products/IDQ00003",
+        ),
+        WarningImage(
+            id="IDQ21047",
+            url="HTTPS://api.bom.gov.au/apikey/v1/products/IDQ21047",
+        ),
+        WarningImage(
+            id="IDQ21047",
+            url="https://api.bom.gov.au/apikey/v1/products/IDQ21047",
+        ),
+        WarningImage(
+            id="IDQ21048",
+            url="https://api.bom.gov.au/apikey/v1/products/IDQ21048",
+            content_type="   ",
+        ),
+        *(
+            WarningImage(
+                id=f"IDQ210{50 + i}",
+                url=f"https://api.bom.gov.au/apikey/v1/products/IDQ210{50 + i}",
+            )
+            for i in range(MAX_WARNING_IMAGES + 3)
+        ),
+    )
     mock_client.get_warning.return_value = WarningDetails(
         id=base_warning.id,
         title=base_warning.title,
@@ -247,6 +289,7 @@ async def test_warning_structured_details_and_caps(
         next_issue="Next update at 09:00",
         reference_links=links,
         river_heights=river_heights,
+        images=images,
     )
 
     await setup_integration(hass, mock_config_entry)
@@ -277,6 +320,22 @@ async def test_warning_structured_details_and_caps(
         "height": 1.1,
         "tendency": None,
         "observed_at": None,
+    }
+    assert len(warning["images"]) == MAX_WARNING_IMAGES
+    assert warning["images"][0] == {
+        "id": "IDQ21047",
+        "url": "https://api.bom.gov.au/apikey/v1/products/IDQ21047",
+        "content_type": "image/png",
+    }
+    assert warning["images"][1] == {
+        "id": "IDQ21048",
+        "url": "https://api.bom.gov.au/apikey/v1/products/IDQ21048",
+        "content_type": None,
+    }
+    assert warning["images"][2] == {
+        "id": "IDQ21050",
+        "url": "https://api.bom.gov.au/apikey/v1/products/IDQ21050",
+        "content_type": "image/png",
     }
 
 
@@ -349,3 +408,4 @@ async def test_warning_without_details_exposes_empty_structured_fields(
     assert warning["next_issue"] is None
     assert warning["reference_links"] == []
     assert warning["river_heights"] == []
+    assert warning["images"] == []

@@ -2819,6 +2819,8 @@
           'expires': '2026-12-16T10:10:21+00:00',
           'group_type': 'major',
           'id': 'IDQ21013',
+          'images': list([
+          ]),
           'issued': '2026-12-15T04:10:21+00:00',
           'message': '''
             Maximum temperatures in the mid thirties to low forties, decreasing to low to mid thirties in the southeast. Overnight minimum temperatures in the low to mid twenties, increasing to mid to high twenties in the southwest.
@@ -2850,6 +2852,7 @@
           'short_title': 'Heatwave Warning',
           'title': 'Heatwave warning',
           'type': 'heatwave_warning',
+          'type_code': 'WHW',
           'validity_period': 'Valid for Tuesday 15 December 2026 to Friday 18 December 2026',
         }),
       ]),

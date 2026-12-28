@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 import logging
 import time
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, Protocol, override
 
 from bom_weather_api import (
     BomClient,
@@ -19,6 +19,7 @@ from bom_weather_api import (
     BomResponseError,
     Coordinate,
     DailyForecast,
+    DailyForecastDay,
     ForecastLocation,
     HourlyForecast,
     Observation,
@@ -51,6 +52,7 @@ from .const import (
     CONF_STATION_ID,
     CONF_STATION_NAME,
     CONF_TIMEZONE,
+    DAILY_EXTRAS_CACHE_TTL,
     DOMAIN,
     FORECAST_INTERVAL,
     ISSUE_STATION_UNAVAILABLE,
@@ -210,6 +212,8 @@ class BomCoordinator[DataT](AttemptTrackingCoordinator[DataT]):
         client: BomClient,
         location: ForecastLocation,
         update_interval: timedelta,
+        *,
+        always_update: bool = True,
     ) -> None:
         """Initialise the coordinator."""
         super().__init__(
@@ -218,6 +222,7 @@ class BomCoordinator[DataT](AttemptTrackingCoordinator[DataT]):
             config_entry=config_entry,
             name=f"{DOMAIN} {self.translation_key} {location.name}",
             update_interval=update_interval,
+            always_update=always_update,
         )
         self.client = client
         self.location = location
@@ -292,8 +297,57 @@ class BomObservationCoordinator(BomCoordinator[Observation]):
         return observation
 
 
+class _TimedEntry(Protocol):
+    """Cached value stamped with a monotonic capture time."""
+
+    @property
+    def cached_at(self) -> float: ...
+
+
+def _prune_extras_cache[EntryT: _TimedEntry](
+    cache: dict[date, EntryT],
+    current_dates: set[date],
+    now: float,
+    ttl: float,
+) -> dict[date, EntryT]:
+    """Return cached entries still present in the forecast and within TTL."""
+    return {
+        day_date: entry
+        for day_date, entry in cache.items()
+        if day_date in current_dates and now - entry.cached_at < ttl
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class _CachedUv:
+    """Cached UV Forecast Extras for a single local date."""
+
+    uv_index: float | None
+    uv_category: str | None
+    uv_start: datetime | None
+    uv_end: datetime | None
+    cached_at: float
+
+
+@dataclass(frozen=True, slots=True)
+class _CachedAstro:
+    """Cached sunrise/sunset Forecast Extras for a single local date."""
+
+    sunrise: datetime | None
+    sunset: datetime | None
+    cached_at: float
+
+
+@dataclass(frozen=True, slots=True)
+class _CachedText:
+    """Cached extended text Forecast Extra for a single local date."""
+
+    extended_text: str
+    cached_at: float
+
+
 class BomDailyForecastCoordinator(BomCoordinator[DailyForecast]):
-    """Daily town forecast."""
+    """Daily town forecast with TTL-bounded retention of omitted Forecast Extras."""
 
     translation_key = "daily_forecast"
 
@@ -305,11 +359,90 @@ class BomDailyForecastCoordinator(BomCoordinator[DailyForecast]):
         location: ForecastLocation,
     ) -> None:
         """Initialise the coordinator."""
-        super().__init__(hass, config_entry, client, location, FORECAST_INTERVAL)
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            location,
+            FORECAST_INTERVAL,
+            always_update=False,
+        )
+        self._uv_cache: dict[date, _CachedUv] = {}
+        self._astro_cache: dict[date, _CachedAstro] = {}
+        self._text_cache: dict[date, _CachedText] = {}
+
+    def _merge_cached_extras(self, forecast: DailyForecast) -> DailyForecast:
+        """Carry forward recently fetched Forecast Extras on transient omissions."""
+        now = time.monotonic()
+        ttl = DAILY_EXTRAS_CACHE_TTL.total_seconds()
+        current_dates = {day.date for day in forecast.days}
+        self._uv_cache = _prune_extras_cache(self._uv_cache, current_dates, now, ttl)
+        self._astro_cache = _prune_extras_cache(
+            self._astro_cache, current_dates, now, ttl
+        )
+        self._text_cache = _prune_extras_cache(
+            self._text_cache, current_dates, now, ttl
+        )
+
+        merged_days: list[DailyForecastDay] = []
+        changed = False
+        for day in forecast.days:
+            updates: dict[str, Any] = {}
+            if (
+                day.uv_index is not None
+                or day.uv_category is not None
+                or day.uv_start is not None
+                or day.uv_end is not None
+            ):
+                self._uv_cache[day.date] = _CachedUv(
+                    uv_index=day.uv_index,
+                    uv_category=day.uv_category,
+                    uv_start=day.uv_start,
+                    uv_end=day.uv_end,
+                    cached_at=now,
+                )
+            elif (cached_uv := self._uv_cache.get(day.date)) is not None:
+                updates.update(
+                    uv_index=cached_uv.uv_index,
+                    uv_category=cached_uv.uv_category,
+                    uv_start=cached_uv.uv_start,
+                    uv_end=cached_uv.uv_end,
+                )
+
+            if day.sunrise is not None or day.sunset is not None:
+                self._astro_cache[day.date] = _CachedAstro(
+                    sunrise=day.sunrise,
+                    sunset=day.sunset,
+                    cached_at=now,
+                )
+            elif (cached_astro := self._astro_cache.get(day.date)) is not None:
+                updates.update(
+                    sunrise=cached_astro.sunrise,
+                    sunset=cached_astro.sunset,
+                )
+
+            if day.extended_text is not None:
+                self._text_cache[day.date] = _CachedText(
+                    extended_text=day.extended_text,
+                    cached_at=now,
+                )
+            elif (cached_text := self._text_cache.get(day.date)) is not None:
+                updates["extended_text"] = cached_text.extended_text
+
+            if updates:
+                changed = True
+                merged_days.append(replace(day, **updates))
+            else:
+                merged_days.append(day)
+
+        if not changed:
+            return forecast
+        return replace(forecast, days=tuple(merged_days))
 
     @override
     async def _fetch(self) -> DailyForecast:
-        return await self.client.get_daily_forecast(self.location)
+        forecast = await self.client.get_daily_forecast(self.location)
+        return self._merge_cached_extras(forecast)
 
 
 class BomHourlyForecastCoordinator(BomCoordinator[HourlyForecast]):
@@ -354,7 +487,14 @@ class BomWarningsCoordinator(BomCoordinator[list[WeatherWarning]]):
         location: ForecastLocation,
     ) -> None:
         """Initialise the coordinator."""
-        super().__init__(hass, config_entry, client, location, WARNINGS_INTERVAL)
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            location,
+            WARNINGS_INTERVAL,
+            always_update=False,
+        )
         self._details: dict[tuple[str, datetime | None], WarningDetails | None] = {}
         self._failed_until: dict[tuple[str, datetime | None], float] = {}
 
